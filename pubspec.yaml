@@ -1,0 +1,48 @@
+name: lagoskonnect
+description: Lagos Konnect - Civic engagement platform for Lagos residents
+publish_to: 'none'
+version: 1.0.0
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  shared_preferences: ^2.2.3
+  flutter_secure_storage: ^9.1.0
+  cached_network_image: ^3.3.1
+  provider: ^6.1.2
+  intl: ^0.19.0
+  video_player: ^2.8.2
+  chewie: ^0.14.2+5
+  image_picker: ^1.1.2
+  file_picker: ^6.2.0
+  emoji_picker_flutter: ^4.1.0
+  path_provider: ^2.1.2
+  connectivity_plus: ^5.0.2
+  flutter_dotenv: ^5.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+
+  assets:
+    - assets/images/
+    - assets/.env
