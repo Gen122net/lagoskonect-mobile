@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/reel_service.dart';
 import 'package:lagoskonnect/models/reel.dart';
 import 'package:lagoskonnect/widgets/reel_widget.dart';
-import 'package:lagoskonnect/core/constants/app_colors.dart';
+import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 
 class ReelFeedPage extends StatefulWidget {
   const ReelFeedPage({super.key});
@@ -33,12 +34,14 @@ class _ReelFeedPageState extends State<ReelFeedPage> {
   }
 
   Future<void> _fetchReels() async {
-    if (!_hasMore || _isLoading) return;
+    if (!_hasMore || _isLoading && _reels.isNotEmpty) return;
 
     setState(() => _isLoading = true);
 
     final reelService = Provider.of<ReelService>(context, listen: false);
     final response = await reelService.fetchReels(page: _currentPage);
+
+    if (!mounted) return;
 
     if (response.isSuccess && response.data != null) {
       final result = response.data!;
@@ -46,6 +49,7 @@ class _ReelFeedPageState extends State<ReelFeedPage> {
         _reels.addAll(result.data);
         _hasMore = result.hasMore;
         _currentPage++;
+        _errorMessage = null;
       });
     } else {
       setState(() => _errorMessage = response.error?.message ?? 'Failed to load reels');
@@ -56,40 +60,122 @@ class _ReelFeedPageState extends State<ReelFeedPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _reels.isEmpty) {
-      return const Scaffold(
-        backgroundColor: AppColors.darkBg,
-        body: Center(child: CircularProgressIndicator(color: AppColors.white)),
-      );
-    }
+    // Immersive dark status bar for reels
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        extendBodyBehindAppBar: true,
+        body: Stack(
+          children: [
+            if (_isLoading && _reels.isEmpty)
+              const Center(child: CircularProgressIndicator(color: Colors.white))
+            else if (_errorMessage != null && _reels.isEmpty)
+              _buildError()
+            else if (_reels.isEmpty)
+              _buildEmpty()
+            else
+              PageView.builder(
+                controller: _pageController,
+                scrollDirection: Axis.vertical,
+                itemCount: _reels.length,
+                onPageChanged: (index) {
+                  if (index >= _reels.length - 2 && _hasMore) {
+                    _fetchReels();
+                  }
+                },
+                itemBuilder: (context, index) => ReelWidget(reel: _reels[index]),
+              ),
 
-    if (_errorMessage != null && _reels.isEmpty) {
-      return Scaffold(
-        backgroundColor: AppColors.darkBg,
-        body: Center(
-          child: Text(
-            _errorMessage!,
-            style: const TextStyle(color: AppColors.textMuted),
-          ),
+            // Top bar (Back + Reels title + Search + More)
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    _circleIconButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Reels',
+                      style: AppTextStyles.headlineSmall.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    _circleIconButton(icon: Icons.search_rounded, onTap: () {}),
+                    const SizedBox(width: 8),
+                    _circleIconButton(icon: Icons.more_vert_rounded, onTap: () {}),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    return Scaffold(
-      backgroundColor: AppColors.darkBg,
-      body: PageView.builder(
-        controller: _pageController,
-        scrollDirection: Axis.vertical,
-        itemCount: _reels.length,
-        onPageChanged: (index) {
-          if (index >= _reels.length - 2 && _hasMore) {
-            _fetchReels();
-          }
-        },
-        itemBuilder: (context, index) {
-          final reel = _reels[index];
-          return ReelWidget(reel: reel);
-        },
+  Widget _circleIconButton({required IconData icon, required VoidCallback onTap}) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.3),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(icon, color: Colors.white, size: 20),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildError() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error_outline, color: Colors.white54, size: 48),
+          const SizedBox(height: 12),
+          Text(
+            _errorMessage ?? 'Something went wrong',
+            style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+          ),
+          const SizedBox(height: 16),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _reels = [];
+                _currentPage = 1;
+                _hasMore = true;
+                _errorMessage = null;
+              });
+              _fetchReels();
+            },
+            child: const Text('Retry', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.movie_outlined, color: Colors.white38, size: 64),
+          const SizedBox(height: 12),
+          Text(
+            'No reels yet',
+            style: AppTextStyles.bodyMedium.copyWith(color: Colors.white70),
+          ),
+        ],
       ),
     );
   }

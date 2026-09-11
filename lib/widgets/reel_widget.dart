@@ -1,203 +1,255 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
-import 'package:chewie/chewie.dart';
 import 'package:lagoskonnect/models/reel.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
-import 'package:lagoskonnect/core/constants/app_colors.dart';
-import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 
 class ReelWidget extends StatefulWidget {
   final Reel reel;
-  final VoidCallback? onLike;
-  final VoidCallback? onComment;
-  final VoidCallback? onShare;
-
-  const ReelWidget({
-    super.key,
-    required this.reel,
-    this.onLike,
-    this.onComment,
-    this.onShare,
-  });
+  const ReelWidget({super.key, required this.reel});
 
   @override
   State<ReelWidget> createState() => _ReelWidgetState();
 }
 
 class _ReelWidgetState extends State<ReelWidget> {
-  late VideoPlayerController _videoController;
-  ChewieController? _chewieController;
-  bool _initialized = false;
-  bool _hasError = false;
+  VideoPlayerController? _controller;
+  bool _isPlaying = true;
+  late bool _isLiked;
 
   @override
   void initState() {
     super.initState();
+    _isLiked = widget.reel.isLiked;
     _initVideo();
   }
 
-  void _initVideo() async {
-    final videoUrl = widget.reel.videoUrl;
-    if (videoUrl == null || videoUrl.isEmpty) {
-      setState(() => _hasError = true);
-      return;
-    }
+  void _initVideo() {
+    final url = widget.reel.videoUrl;
+    if (url == null || url.isEmpty) return;
 
-    try {
-      _videoController = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
-      await _videoController.initialize();
-      _chewieController = ChewieController(
-        videoPlayerController: _videoController,
-        autoPlay: true,
-        looping: true,
-        aspectRatio: 9 / 16,
-        materialProgressColors: ChewieProgressColors(
-          playedColor: AppColors.primary,
-          handleColor: AppColors.primary,
-          backgroundColor: AppColors.textMuted,
-          bufferedColor: AppColors.primary40,
-        ),
-      );
-      setState(() => _initialized = true);
-    } catch (e) {
-      setState(() => _hasError = true);
-    }
+    _controller = VideoPlayerController.networkUrl(Uri.parse(url))
+      ..initialize().then((_) {
+        if (!mounted) return;
+        setState(() {});
+        _controller!
+          ..setLooping(true)
+          ..play();
+      }).catchError((_) {});
   }
 
   @override
   void dispose() {
-    _videoController.dispose();
-    _chewieController?.dispose();
+    _controller?.dispose();
     super.dispose();
+  }
+
+  void _togglePlay() {
+    if (_controller == null || !_controller!.value.isInitialized) return;
+    setState(() {
+      _isPlaying = !_isPlaying;
+      _isPlaying ? _controller!.play() : _controller!.pause();
+    });
+  }
+
+  String _formatCount(int n) {
+    if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
+    if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+    return n.toString();
+  }
+
+  String _formatDuration(Duration d) {
+    final m = d.inMinutes.toString().padLeft(1, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
   }
 
   @override
   Widget build(BuildContext context) {
-    final reel = widget.reel;
+    final ctrl = _controller;
+    final isReady = ctrl != null && ctrl.value.isInitialized;
 
-    return Scaffold(
-      backgroundColor: AppColors.darkBg,
-      body: Stack(
+    return GestureDetector(
+      onTap: _togglePlay,
+      child: Stack(
         fit: StackFit.expand,
         children: [
-          if (_hasError || (reel.videoUrl == null || reel.videoUrl!.isEmpty))
-            _buildThumbnailFallback()
-          else if (_initialized && _chewieController != null)
-            Chewie(controller: _chewieController!)
-          else
-            Container(color: AppColors.darkSurface),
-          _buildOverlay(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildThumbnailFallback() {
-    final thumbnailUrl = widget.reel.thumbnailUrl;
-    if (thumbnailUrl != null && thumbnailUrl.isNotEmpty) {
-      return Image.network(
-        thumbnailUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildSolidColor(),
-      );
-    }
-    return _buildSolidColor();
-  }
-
-  Widget _buildSolidColor() {
-    return Container(
-      color: AppColors.darkSurface,
-      child: const Center(
-        child: Icon(Icons.video_library, size: 64, color: AppColors.textMuted)),
-    );
-  }
-
-  Widget _buildOverlay() {
-    final reel = widget.reel;
-
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.all(AppDimensions.paddingM),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppColors.darkBg.withOpacity(0.8), Colors.transparent],
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                ),
+          // Video or thumbnail
+          if (isReady)
+            FittedBox(
+              fit: BoxFit.cover,
+              child: SizedBox(
+                width: ctrl.value.size.width,
+                height: ctrl.value.size.height,
+                child: VideoPlayer(ctrl),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (reel.caption != null && reel.caption!.isNotEmpty)
-                    Text(reel.caption!,
-                        style: AppTextStyles.bodyLarge.copyWith(color: AppColors.white)),
-                  if (reel.hashtags.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Wrap(
-                        spacing: 4,
-                        children: reel.hashtags.map((h) => Text(h,
-                            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.white70))).toList(),
-                      ),
-                    ),
-                ],
+            )
+          else if (widget.reel.thumbnailUrl != null && widget.reel.thumbnailUrl!.isNotEmpty)
+            Image.network(
+              widget.reel.thumbnailUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(color: Colors.black),
+            )
+          else
+            Container(color: Colors.black),
+
+          if (!isReady && (widget.reel.videoUrl?.isNotEmpty ?? false))
+            const Center(child: CircularProgressIndicator(color: Colors.white)),
+
+          if (isReady && !_isPlaying)
+            const Center(child: Icon(Icons.play_arrow_rounded, size: 80, color: Colors.white70)),
+
+          Positioned(
+            left: 0, right: 0, bottom: 0,
+            child: Container(
+              height: 260,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Colors.black87],
+                ),
               ),
             ),
           ),
-          _buildSideActions(),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildSideActions() {
-    final reel = widget.reel;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppDimensions.paddingXL, horizontal: AppDimensions.paddingM),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          _buildAction(Icons.favorite_border, '${reel.likes}', AppColors.white, reel.isLiked, widget.onLike),
-          const SizedBox(height: AppDimensions.paddingM),
-          _buildAction(Icons.comment_outlined, '${reel.commentCount}', AppColors.white, false, widget.onComment),
-          const SizedBox(height: AppDimensions.paddingM),
-          _buildAction(Icons.share_outlined, '${reel.shares}', AppColors.white, false, widget.onShare),
-          const SizedBox(height: AppDimensions.paddingM),
-          _buildAction(Icons.bookmark_border, '', AppColors.white, false, () {}),
-          const SizedBox(height: AppDimensions.paddingL),
-          AvatarWidget(
-            imageUrl: reel.authorAvatarUrl,
-            size: AppDimensions.avatarL,
-            fallbackText: reel.authorName ?? '',
+          // Right-side action rail
+          Positioned(
+            right: 12,
+            bottom: 120,
+            child: Column(
+              children: [
+                _RailAction(
+                  icon: _isLiked ? Icons.favorite : Icons.favorite_border,
+                  label: _formatCount(widget.reel.likes + (_isLiked && !widget.reel.isLiked ? 1 : 0)),
+                  color: _isLiked ? Colors.redAccent : Colors.white,
+                  onTap: () => setState(() => _isLiked = !_isLiked),
+                ),
+                const SizedBox(height: 20),
+                _RailAction(
+                  icon: Icons.mode_comment_outlined,
+                  label: _formatCount(widget.reel.commentCount), // Updated field
+                  onTap: () {},
+                ),
+                const SizedBox(height: 20),
+                _RailAction(
+                  icon: Icons.share_outlined,
+                  label: _formatCount(widget.reel.shares),
+                  onTap: () {},
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: AppDimensions.paddingSM),
-          Text('Follow',
-              style: AppTextStyles.labelSmall.copyWith(color: AppColors.white)),
+
+          // Bottom user info + caption
+          Positioned(
+            left: 16,
+            right: 90,
+            bottom: 96,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start, // Align to top of text
+              children: [
+                AvatarWidget(
+                  imageUrl: widget.reel.authorAvatarUrl, // Updated field
+                  fallbackText: widget.reel.authorName ?? 'U',
+                  size: 44,
+                  borderWidth: 2,
+                  borderColor: Colors.white,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.reel.authorName ?? 'Anonymous',
+                        style: AppTextStyles.titleSmall.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (widget.reel.caption != null && widget.reel.caption!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            widget.reel.caption!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodySmall.copyWith(color: Colors.white70),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (isReady)
+            Positioned(
+              left: 12, right: 12, bottom: 76,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ValueListenableBuilder<VideoPlayerValue>(
+                    valueListenable: ctrl,
+                    builder: (context, value, _) {
+                      return Text(
+                        '${_formatDuration(value.position)} / ${_formatDuration(value.duration)}',
+                        style: AppTextStyles.caption.copyWith(color: Colors.white70),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: VideoProgressIndicator(
+                      ctrl,
+                      allowScrubbing: true,
+                      padding: EdgeInsets.zero,
+                      colors: const VideoProgressColors(
+                        playedColor: Colors.white,
+                        bufferedColor: Colors.white24,
+                        backgroundColor: Colors.white10,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildAction(IconData icon, String label, Color color, bool isActive, VoidCallback? onTap) {
-    return Column(
-      children: [
-        IconButton(
-          icon: Icon(icon, color: isActive ? AppColors.error : color, size: AppDimensions.iconL),
-          onPressed: onTap,
-        ),
-        if (label.isNotEmpty)
-          Text(label, style: AppTextStyles.bodySmall.copyWith(color: color)),
-      ],
+class _RailAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _RailAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color = Colors.white,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 32),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
     );
   }
 }

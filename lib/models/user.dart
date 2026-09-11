@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 class User {
   final int id;
   final String name;
@@ -58,6 +56,35 @@ class User {
     this.idDocumentUrl,
     required this.createdAt,
   });
+
+  User.empty()
+      : id = 0,
+        name = '',
+        username = null,
+        email = null,
+        phone = null,
+        gender = null,
+        lgaId = 0,
+        lgaName = null,
+        avatarUrl = null,
+        role = 'citizen',
+        isVerified = false,
+        status = 'pending',
+        hasSeenWelcome = false,
+        profileVisibility = 'public',
+        twoFaEnabled = false,
+        hasPassword = false,
+        mustChangePassword = false,
+        notifPrefs = const NotificationPreferences(),
+        bio = null,
+        dob = null,
+        city = null,
+        state = null,
+        address = null,
+        referralCode = null,
+        referralCount = 0,
+        idDocumentUrl = null,
+        createdAt = '';
 
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
@@ -142,7 +169,7 @@ class NotificationPreferences {
   final bool reelComments;
   final bool breakingNews;
 
-  NotificationPreferences({
+  const NotificationPreferences({
     this.official = true,
     this.community = true,
     this.lgaAlerts = false,
@@ -195,11 +222,11 @@ class AuthResponse {
   });
 
   factory AuthResponse.fromJson(Map<String, dynamic> json) {
-    final user = User.fromJson(json['user'] as Map<String, dynamic>);
+    final userJson = json['user'] as Map<String, dynamic>?;
     return AuthResponse(
       token: json['token'] as String? ?? '',
       role: json['role'] as String? ?? 'citizen',
-      user: user,
+      user: userJson != null ? User.fromJson(userJson) : User.empty(),
       requires2FA: json['requires2FA'] as bool?,
       twoFactorMethod: json['method'] as String?,
       partialToken: json['partialToken'] as String?,
@@ -209,7 +236,7 @@ class AuthResponse {
 
   static AuthResponse fromPartial(String partialToken) {
     return AuthResponse(token: '', role: 'citizen', user: User(
-      id: 0, name: '', role: 'citizen', isVerified: false, status: 'pending',
+      id: 0, name: '', lgaId: 0, role: 'citizen', isVerified: false, status: 'pending',
       hasSeenWelcome: false, profileVisibility: 'public', twoFaEnabled: false,
       hasPassword: false, mustChangePassword: false, notifPrefs: NotificationPreferences(),
       createdAt: '',

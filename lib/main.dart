@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'package:lagoskonnect/app.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/services/api_client.dart';
@@ -9,11 +8,13 @@ import 'package:lagoskonnect/services/reel_service.dart';
 import 'package:lagoskonnect/services/chat_service.dart';
 import 'package:lagoskonnect/services/notification_service.dart';
 import 'package:lagoskonnect/services/advert_service.dart';
+import 'package:lagoskonnect/services/marketplace_service.dart';
+import 'package:lagoskonnect/services/job_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: '.env');
+  await dotenv.load(fileName: 'assets/.env');
 
   final storageService = StorageService();
   await storageService.init();
@@ -21,14 +22,21 @@ void main() async {
   final authService = AuthService(storageService: storageService);
   await authService.init();
 
+  // Guards against a burst of parallel 401s (several tabs fetch at once) all
+  // trying to tear down the session and bounce to /login.
+  var handlingExpiredSession = false;
+
   final apiClient = ApiClient(
     baseUrl: dotenv.env['API_BASE_URL'] ??
-        'http://10.0.2.2:8000/server/api/v1',
+        'https://lagoskonect.com/server/api/v1',
     tokenProvider: () => storageService.cachedToken ?? '',
-    onUnauthenticated: () {
-      authService.setToken('');
-      storageService.clearAll();
-      authService.notifyListeners();
+    onUnauthenticated: () async {
+      if (handlingExpiredSession) return;
+      handlingExpiredSession = true;
+      await authService.handleSessionExpired();
+      LagosKonnectApp.navigatorKey.currentState
+          ?.pushNamedAndRemoveUntil('/login', (route) => false);
+      handlingExpiredSession = false;
     },
   );
 
@@ -42,5 +50,8 @@ void main() async {
     chatService: ChatService(apiClient),
     notificationService: NotificationService(apiClient),
     advertService: AdvertService(apiClient),
+    marketplaceService: MarketplaceService(apiClient),
+    jobService: JobService(apiClient),
+    storageService: storageService,
   ));
 }

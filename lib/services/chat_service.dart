@@ -7,14 +7,11 @@ class ChatService {
 
   ChatService(this.apiClient);
 
-  Future<ApiResponse<PaginatedResult<ChatPreview>>> fetchConversations({
-    int page = 1,
-    int perPage = 20,
-  }) async {
+  Future<ApiResponse<PaginatedResult<ChatPreview>>> fetchConversations() async {
+    // GET /chat/previews returns one row per LGA (not paginated).
     return await apiClient.getPaginatedTyped<ChatPreview>(
-      '/chat/conversations',
+      '/chat/previews',
       (json) => ChatPreview.fromJson(json),
-      queryParams: {'page': page.toString(), 'perPage': perPage.toString()},
       auth: true,
     );
   }
@@ -63,7 +60,7 @@ class ChatService {
 
   Future<ApiResponse<bool>> markMessagesRead(int lgaId) async {
     final response = await apiClient.postTyped<Map<String, dynamic>>(
-      '/chat/messages/read',
+      '/chat/mark-read',
       (json) => json,
       auth: true,
       body: {'lgaId': lgaId},

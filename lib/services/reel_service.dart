@@ -20,11 +20,12 @@ class ReelService {
     if (lgaId != null) params['lgaId'] = lgaId.toString();
     if (category != null && category.isNotEmpty) params['category'] = category;
 
+    // getForLGA requires a citizen session to resolve the caller's LGA.
     return await apiClient.getPaginatedTyped<Reel>(
       '/reels',
       (json) => Reel.fromJson(json),
       queryParams: params,
-      auth: false,
+      auth: true,
     );
   }
 
@@ -32,7 +33,7 @@ class ReelService {
     return await apiClient.getTyped<Reel>(
       '/reels/$id',
       (json) => Reel.fromJson(json),
-      auth: false,
+      auth: true,
     );
   }
 
@@ -42,7 +43,7 @@ class ReelService {
     int perPage = 10,
   }) async {
     return await apiClient.getPaginatedTyped<Reel>(
-      '/reels/user/$userId',
+      '/reels/by/$userId',
       (json) => Reel.fromJson(json),
       queryParams: {'page': page.toString(), 'perPage': perPage.toString()},
       auth: false,
@@ -61,10 +62,19 @@ class ReelService {
 
   Future<ApiResponse<bool>> followReel(String reelId) async {
     final response = await apiClient.postTyped<Map<String, dynamic>>(
-      '/reels/$reelId/follow',
+      '/reels/$reelId/subscribe',
       (json) => json,
       auth: true,
       body: {},
+    );
+    return ApiResponse.success(response.isSuccess);
+  }
+
+  Future<ApiResponse<bool>> unfollowReel(String reelId) async {
+    final response = await apiClient.deleteTyped<Map<String, dynamic>>(
+      '/reels/$reelId/subscribe',
+      (json) => json,
+      auth: true,
     );
     return ApiResponse.success(response.isSuccess);
   }
@@ -98,14 +108,8 @@ class ReelService {
     );
   }
 
-  Future<ApiResponse<bool>> deleteComment(String reelId, int commentId) async {
-    final response = await apiClient.deleteTyped<Map<String, dynamic>>(
-      '/reels/$reelId/comments/$commentId',
-      (json) => json,
-      auth: true,
-    );
-    return ApiResponse.success(response.isSuccess);
-  }
+  // No DELETE /reels/:id/comments/:commentId route exists on the server yet —
+  // deleting a reel comment isn't implemented server-side.
 
   Future<ApiResponse<Reel>> uploadReel({
     required List<int> videoBytes,

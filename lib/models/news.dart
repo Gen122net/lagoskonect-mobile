@@ -22,6 +22,7 @@ class News {
   final String? authorName;
   final String? authorAvatarUrl;
   final bool isHeadline;
+  final String publishedAt;
   final String createdAt;
 
   News({
@@ -48,6 +49,7 @@ class News {
     this.authorName,
     this.authorAvatarUrl,
     required this.isHeadline,
+    required this.publishedAt,
     required this.createdAt,
   });
 

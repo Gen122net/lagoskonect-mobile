@@ -34,4 +34,10 @@ class AppDimensions {
   static const double appBarHeight = 56.0;
 
   static const double logoSize = 120.0;
+
+  static const double borderRadiusBtn = 12.0;   // primary buttons
+  static const double borderRadiusInput = 10.0; // text fields
+  static const double buttonHeight = 52.0;
+  static const double inputHeight = 48.0;
+  static const double logoAuth = 72.0;           // auth header logo
 }

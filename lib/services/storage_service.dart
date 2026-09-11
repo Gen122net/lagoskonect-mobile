@@ -8,9 +8,18 @@ class StorageService {
   static const String _keyIsAuthenticated = 'is_authenticated';
   static const String _keyOnboardingComplete = 'onboarding_complete';
   static const String _keyHas2faEnabled = 'has_2fa_enabled';
+  static const _keySeenOnboarding = 'seen_onboarding';
 
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   late SharedPreferences _prefs;
+
+  static const _keySeenWelcome = 'seen_welcome';
+
+  bool get hasSeenOnboarding => _prefs.getBool(_keySeenOnboarding) ?? false;
+
+  /// Gate for the post-sign-up onboarding + welcome flow. Mirrors the server's
+  /// `hasSeenWelcome` on the user object; refreshed from it on every login.
+  bool get hasSeenWelcome => _prefs.getBool(_keySeenWelcome) ?? false;
 
   bool _initialized = false;
   String? _cachedToken;
@@ -27,6 +36,14 @@ class StorageService {
     if (!_initialized) {
       throw StateError('StorageService must be initialized before use');
     }
+  }
+
+  Future<void> setSeenOnboarding() async {
+    await _prefs.setBool(_keySeenOnboarding, true);
+  }
+
+  Future<void> setSeenWelcome(bool value) async {
+    await _prefs.setBool(_keySeenWelcome, value);
   }
 
   Future<void> saveToken(String token) async {

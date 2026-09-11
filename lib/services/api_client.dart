@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiResponse<T> {
@@ -33,6 +34,22 @@ class ApiError {
 }
 
 typedef JsonParse<T> = T Function(Map<String, dynamic>);
+
+class PaginatedResult<T> {
+  final List<T> data;
+  final int page;
+  final int perPage;
+  final int total;
+  final bool hasMore;
+
+  PaginatedResult({
+    required this.data,
+    required this.page,
+    required this.perPage,
+    required this.total,
+    required this.hasMore,
+  });
+}
 
 class ApiClient {
   final String baseUrl;
@@ -75,24 +92,34 @@ class ApiClient {
 
     final encodedBody = body != null ? jsonEncode(body) : null;
 
-    late http.Response response;
-    switch (method) {
-      case 'GET':
-        response = await http.get(uri, headers: headers);
-        break;
-      case 'POST':
-        response = await http.post(uri, headers: headers, body: encodedBody);
-        break;
-      case 'PATCH':
-        response = await http.patch(uri, headers: headers, body: encodedBody);
-        break;
-      case 'DELETE':
-        response = await http.delete(uri, headers: headers, body: encodedBody);
-        break;
-      default:
-        throw ApiException(
-          ApiError(code: 'METHOD_NOT_SUPPORTED', message: 'Method $method not supported'),
-        );
+    Future<http.Response> send() {
+      switch (method) {
+        case 'GET':
+          return http.get(uri, headers: headers);
+        case 'POST':
+          return http.post(uri, headers: headers, body: encodedBody);
+        case 'PATCH':
+          return http.patch(uri, headers: headers, body: encodedBody);
+        case 'DELETE':
+          return http.delete(uri, headers: headers, body: encodedBody);
+        default:
+          throw ApiException(
+            ApiError(
+                code: 'METHOD_NOT_SUPPORTED',
+                message: 'Method $method not supported'),
+          );
+      }
+    }
+
+    // Never let a stalled connection hang the UI forever.
+    final response = await send().timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => throw http.ClientException('Request timed out', uri),
+    );
+
+    if (kDebugMode) {
+      debugPrint('[API] $method $uri -> ${response.statusCode}');
+      debugPrint('[API] body: ${response.body}');
     }
 
     if (response.statusCode == 401) {
@@ -271,6 +298,9 @@ class ApiClient {
   }
 
   ApiResponse<T> _handleError<T>(dynamic error) {
+    if (kDebugMode) {
+      debugPrint('[API] _handleError: $error');
+    }
     if (error is ApiException) {
       return ApiResponse.error(error.error);
     }

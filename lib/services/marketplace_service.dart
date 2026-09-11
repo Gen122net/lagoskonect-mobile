@@ -1,0 +1,73 @@
+import '../models/marketplace_listing.dart';
+import 'api_client.dart';
+
+class MarketplaceService {
+  final ApiClient apiClient;
+
+  MarketplaceService(this.apiClient);
+
+  Future<ApiResponse<PaginatedResult<MarketplaceListing>>> fetchListings({
+    int page = 1,
+    int perPage = 12,
+    String? search,
+    String? category,
+    String? type, // 'product' | 'service'
+    String sort = 'newest',
+  }) async {
+    final params = <String, String>{
+      'page': page.toString(),
+      'perPage': perPage.toString(),
+      'sort': sort,
+    };
+    if (search != null && search.isNotEmpty) params['search'] = search;
+    if (category != null && category.isNotEmpty) params['category'] = category;
+    if (type != null && type.isNotEmpty) params['type'] = type;
+
+    return await apiClient.getPaginatedTyped<MarketplaceListing>(
+      '/marketplace/listings',
+      (json) => MarketplaceListing.fromJson(json),
+      queryParams: params,
+      auth: true,
+    );
+  }
+
+  Future<ApiResponse<MarketplaceListing>> fetchListingBySlug(String slug) async {
+    return await apiClient.getTyped<MarketplaceListing>(
+      '/marketplace/listings/$slug',
+      (json) => MarketplaceListing.fromJson(json),
+      auth: true,
+    );
+  }
+
+  Future<ApiResponse<List<MarketplaceReview>>> fetchReviews(int listingId) async {
+    final response = await apiClient.getTyped<Map<String, dynamic>>(
+      '/marketplace/listings/$listingId/reviews',
+      (json) => json,
+      auth: true,
+    );
+    if (response.isSuccess && response.data != null) {
+      final reviews = (response.data!['reviews'] as List? ?? [])
+          .map((e) => MarketplaceReview.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return ApiResponse.success(reviews);
+    }
+    return ApiResponse.error(response.error);
+  }
+
+  Future<ApiResponse<bool>> submitReview(
+    int listingId, {
+    required int rating,
+    String? comment,
+  }) async {
+    final response = await apiClient.postTyped<Map<String, dynamic>>(
+      '/marketplace/listings/$listingId/reviews',
+      (json) => json,
+      auth: true,
+      body: {
+        'rating': rating,
+        if (comment != null && comment.isNotEmpty) 'comment': comment,
+      },
+    );
+    return ApiResponse.success(response.isSuccess);
+  }
+}

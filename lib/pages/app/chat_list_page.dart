@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
 import 'package:lagoskonnect/services/chat_service.dart';
 import 'package:lagoskonnect/models/chat_preview.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
+import 'package:lagoskonnect/widgets/common/app_logo.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
+import 'package:lagoskonnect/pages/app/chat_room_page.dart';
 
 class ChatListPage extends StatefulWidget {
   const ChatListPage({super.key});
@@ -18,6 +21,7 @@ class _ChatListPageState extends State<ChatListPage> {
   List<ChatPreview> _conversations = [];
   bool _isLoading = true;
   String? _errorMessage;
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -25,11 +29,19 @@ class _ChatListPageState extends State<ChatListPage> {
     _fetchConversations();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _fetchConversations() async {
     setState(() => _isLoading = true);
 
     final chatService = Provider.of<ChatService>(context, listen: false);
     final response = await chatService.fetchConversations();
+
+    if (!mounted) return;
 
     if (response.isSuccess && response.data != null) {
       setState(() {
@@ -48,89 +60,156 @@ class _ChatListPageState extends State<ChatListPage> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Chat'),
         backgroundColor: AppColors.bg,
-        foregroundColor: AppColors.textPrimary,
         elevation: 0,
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, color: AppColors.border),
+        centerTitle: false,
+        title: Row(
+          children: [
+            const AppLogo(size: 28),
+            const SizedBox(width: 8),
+            Text('Messages', style: AppTextStyles.headlineSmall.copyWith(fontWeight: FontWeight.w700)),
+          ],
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_square, color: AppColors.primary),
+            onPressed: () {},
+          ),
+        ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _errorMessage != null
-              ? _buildError()
-              : _conversations.isEmpty
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Search Bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.paddingL, vertical: 12),
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search conversations, sellers, neighbors...',
+                  prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+
+            // Conversations List
+            Expanded(
+              child: _isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorMessage != null
+                  ? Center(child: Text(_errorMessage!, style: AppTextStyles.bodyMedium))
+                  : _conversations.isEmpty
                   ? _buildEmpty()
                   : ListView.separated(
-                      itemCount: _conversations.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderLight),
-                      itemBuilder: (context, index) {
-                        final conv = _conversations[index];
-                        return ListTile(
-                          leading: AvatarWidget(
-                            size: AppDimensions.avatarL,
-                            fallbackText: conv.name,
-                          ),
-                          title: Text(conv.name, style: AppTextStyles.titleMedium),
-                          subtitle: conv.lastMessage != null
-                              ? Text(
-                                  conv.lastMessage!.text,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
-                                )
-                              : const SizedBox.shrink(),
-                          trailing: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              if (conv.lastMessage != null)
-                                Text(
-                                  _timeAgo(conv.lastMessage!.createdAt),
-                                  style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
-                                ),
-                              if (conv.unreadCount > 0)
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  margin: const EdgeInsets.only(top: 4),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      conv.unreadCount > 9 ? '9+' : conv.unreadCount.toString(),
-                                      style: AppTextStyles.labelSmall.copyWith(color: AppColors.white, fontSize: 10),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          onTap: () {},
-                        );
-                      },
+                itemCount: _conversations.length,
+                separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.borderLight, indent: 72),
+                itemBuilder: (context, index) {
+                  final conv = _conversations[index];
+                  final hasUnread = conv.unreadCount > 0;
+
+                  return ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.paddingL,
+                      vertical: 4,
                     ),
+                    leading: Stack(
+                      children: [
+                        AvatarWidget(
+                          size: 48,
+                          fallbackText: conv.name,
+                        ),
+                        Positioned(
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    title: Text(
+                      conv.name,
+                      style: AppTextStyles.titleMedium.copyWith(
+                        fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        conv.lastMessage?.text ?? 'Tap to view conversation',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: hasUnread ? AppColors.textPrimary : AppColors.textSecondary,
+                          fontWeight: hasUnread ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    trailing: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _formatTime(conv.lastMessage?.createdAt),
+                          style: AppTextStyles.caption.copyWith(
+                            color: hasUnread ? AppColors.primary : AppColors.textMuted,
+                          ),
+                        ),
+                        if (hasUnread)
+                          Container(
+                            margin: const EdgeInsets.only(top: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${conv.unreadCount}',
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                      ],
+                    ),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ChatRoomPage(lgaId: conv.id, lgaName: conv.name),
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
-  String _timeAgo(String createdAt) {
-    return 'Just now';
-  }
-
-  Widget _buildError() {
-    return Center(
-      child: Text(_errorMessage ?? 'Error', style: AppTextStyles.bodyMedium),
-    );
+  String _formatTime(String? iso) {
+    if (iso == null || iso.isEmpty) return '';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return '';
+    return DateFormat('h:mm a').format(dt.toLocal());
   }
 
   Widget _buildEmpty() {
     return Center(
-      child: Text(
-        'No conversations yet',
-        style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.chat_bubble_outline, size: 64, color: AppColors.textMuted),
+          const SizedBox(height: 12),
+          Text('No conversations yet', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+        ],
       ),
     );
   }
