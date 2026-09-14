@@ -14,6 +14,7 @@ class AppTextField extends StatelessWidget {
   final int maxLines;
   final bool enabled;
   final String? helperText;
+  final String? errorText;
   final ValueChanged<String>? onChanged;
 
   const AppTextField({
@@ -29,6 +30,7 @@ class AppTextField extends StatelessWidget {
     this.maxLines = 1,
     this.enabled = true,
     this.helperText,
+    this.errorText,
     this.onChanged,
   });
 
@@ -57,6 +59,7 @@ class AppTextField extends StatelessWidget {
             suffixIcon: suffix,
             helperText: helperText,
             helperStyle: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+            errorText: errorText,
           ),
         ),
       ],

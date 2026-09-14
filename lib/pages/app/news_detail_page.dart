@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:lagoskonnect/models/news.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
@@ -9,8 +10,24 @@ class NewsDetailPage extends StatelessWidget {
 
   const NewsDetailPage({super.key, required this.news});
 
+  String _publishedLabel() {
+    final published = DateTime.tryParse(news.publishedAt);
+    if (published == null) return 'Recently published';
+    return 'Published ${DateFormat('d MMM y').format(published.toLocal())}';
+  }
+
+  String _readingTimeLabel() {
+    final content = '${news.summary} ${news.body ?? ''}'.trim();
+    final wordCount =
+        content.isEmpty ? 1 : content.split(RegExp(r'\s+')).length;
+    final minutes = (wordCount / 200).ceil().clamp(1, 99);
+    return '$minutes min read';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final body = news.body?.trim() ?? '';
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
@@ -40,36 +57,39 @@ class NewsDetailPage extends StatelessWidget {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // Hero image
           if (news.imageUrl != null && news.imageUrl!.isNotEmpty)
             AspectRatio(
               aspectRatio: 16 / 9,
               child: Image.network(
                 news.imageUrl!,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(color: AppColors.surfaceHover),
+                errorBuilder: (_, __, ___) =>
+                    Container(color: AppColors.surfaceHover),
               ),
             ),
-
           Padding(
             padding: const EdgeInsets.all(AppDimensions.paddingL),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Category badge
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: AppColors.primary15,
-                    borderRadius: BorderRadius.circular(AppDimensions.borderRadiusFull),
+                    borderRadius:
+                        BorderRadius.circular(AppDimensions.borderRadiusFull),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.campaign_outlined, size: 14, color: AppColors.primary),
+                      const Icon(Icons.campaign_outlined,
+                          size: 14, color: AppColors.primary),
                       const SizedBox(width: 6),
                       Text(
-                        'OFFICIAL UPDATE',
+                        news.breaking
+                            ? 'BREAKING NEWS'
+                            : news.category.toUpperCase(),
                         style: AppTextStyles.overline.copyWith(
                           color: AppColors.primary,
                           letterSpacing: 0.5,
@@ -78,10 +98,7 @@ class NewsDetailPage extends StatelessWidget {
                     ],
                   ),
                 ),
-
                 const SizedBox(height: 16),
-
-                // Title
                 Text(
                   news.title,
                   style: AppTextStyles.displaySmall.copyWith(
@@ -89,35 +106,33 @@ class NewsDetailPage extends StatelessWidget {
                     height: 1.35,
                   ),
                 ),
-
                 const SizedBox(height: 16),
-
-                // Author + meta
                 Text(
                   news.authorName ?? news.sourceName ?? 'Press Office',
-                  style: AppTextStyles.labelMedium.copyWith(color: AppColors.textPrimary),
+                  style: AppTextStyles.labelMedium
+                      .copyWith(color: AppColors.textPrimary),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
                     Text(
-                      'Published 2 hours ago',
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                      _publishedLabel(),
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textSecondary),
                     ),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: CircleAvatar(radius: 2, backgroundColor: AppColors.textMuted),
+                      child: CircleAvatar(
+                          radius: 2, backgroundColor: AppColors.textMuted),
                     ),
                     Text(
-                      '4 min read',
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                      _readingTimeLabel(),
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textSecondary),
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 20),
-
-                // Summary / lead paragraph
                 if (news.summary.isNotEmpty)
                   Text(
                     news.summary,
@@ -126,56 +141,36 @@ class NewsDetailPage extends StatelessWidget {
                       height: 1.7,
                     ),
                   ),
-
-                const SizedBox(height: 16),
-
-                // Body content — if your News model has a `body` field, use it here
-                Text(
-                  news.summary,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.7,
+                if (body.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    body,
+                    style: AppTextStyles.bodyMedium.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.7,
+                    ),
                   ),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Highlights box (styled bullet points)
-                _HighlightsCard(
-                  points: const [
-                    'Plans to support skills training and small businesses',
-                    'Aims to improve livelihoods for local communities',
-                  ],
-                ),
-
-                const SizedBox(height: 20),
-
-                Text(
-                  'The initiative includes a multi-million naira grant scheme specifically targeted at youth entrepreneurs and artisanal cooperatives.',
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.7,
-                  ),
-                ),
-
+                ],
                 const SizedBox(height: 32),
-
-                // Engagement bar
                 Row(
                   children: [
-                    _EngagementChip(icon: Icons.favorite_border, label: '${news.likes}'),
+                    _EngagementChip(
+                        icon: Icons.favorite_border, label: '${news.likes}'),
                     const SizedBox(width: 8),
-                    _EngagementChip(icon: Icons.chat_bubble_outline, label: '${news.comments}'),
+                    _EngagementChip(
+                        icon: Icons.chat_bubble_outline,
+                        label: '${news.comments}'),
                     const SizedBox(width: 8),
-                    _EngagementChip(icon: Icons.share_outlined, label: '${news.shares}'),
+                    _EngagementChip(
+                        icon: Icons.share_outlined, label: '${news.shares}'),
                     const Spacer(),
                     Text(
                       '${news.views} views',
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textMuted),
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 32),
               ],
             ),
@@ -186,56 +181,10 @@ class NewsDetailPage extends StatelessWidget {
   }
 }
 
-class _HighlightsCard extends StatelessWidget {
-  final List<String> points;
-  const _HighlightsCard({required this.points});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: points.map((p) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 2),
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: AppColors.primary15,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.check_rounded, size: 14, color: AppColors.primary),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  p,
-                  style: AppTextStyles.bodyMedium.copyWith(
-                    color: AppColors.textPrimary,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        )).toList(),
-      ),
-    );
-  }
-}
-
 class _EngagementChip extends StatelessWidget {
   final IconData icon;
   final String label;
+
   const _EngagementChip({required this.icon, required this.label});
 
   @override
@@ -254,7 +203,9 @@ class _EngagementChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: AppTextStyles.labelSmall.copyWith(color: AppColors.textPrimary),
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.textPrimary,
+            ),
           ),
         ],
       ),

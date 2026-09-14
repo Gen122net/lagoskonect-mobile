@@ -7,6 +7,8 @@ import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 import 'package:lagoskonnect/pages/app/news_detail_page.dart';
 import 'package:lagoskonnect/models/news.dart';
 import 'package:lagoskonnect/services/news_service.dart';
+import 'package:lagoskonnect/widgets/common/app_drawer.dart';
+import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 
 class TrendingNewsPage extends StatefulWidget {
   const TrendingNewsPage({super.key});
@@ -19,7 +21,7 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
   final TextEditingController _searchController = TextEditingController();
 
   List<News> _news = [];
-  bool _isLoading = true;
+  bool _isLoading = false;
   bool _hasMore = true;
   int _currentPage = 1;
   String? _errorMessage;
@@ -46,7 +48,9 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
     final page = refresh ? 1 : _currentPage;
     final response = await newsService.fetchNews(
       page: page,
-      search: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+      search: _searchController.text.trim().isEmpty
+          ? null
+          : _searchController.text.trim(),
     );
 
     if (!mounted) return;
@@ -60,7 +64,8 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
         _errorMessage = null;
       });
     } else {
-      setState(() => _errorMessage = response.error?.message ?? 'Failed to load news');
+      setState(() =>
+          _errorMessage = response.error?.message ?? 'Failed to load news');
     }
 
     setState(() => _isLoading = false);
@@ -75,13 +80,14 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
+      // As the tab root there's nothing to pop to, so Flutter shows a
+      // drawer button here automatically instead of a back arrow.
+      drawer: const AppDrawer(currentRoute: '/trending'),
       appBar: AppBar(
         backgroundColor: AppColors.bg,
         elevation: 0,
         centerTitle: true,
         title: Text('Trending News', style: AppTextStyles.headlineMedium),
-        // Since it's a bottom nav tab, we hide the back button
-        automaticallyImplyLeading: false,
       ),
       body: SafeArea(
         child: Column(
@@ -139,10 +145,13 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.textMuted),
+              const Icon(Icons.cloud_off_rounded,
+                  size: 40, color: AppColors.textMuted),
               const SizedBox(height: 12),
-              Text(_errorMessage!, textAlign: TextAlign.center,
-                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+              Text(_errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               TextButton(onPressed: _refresh, child: const Text('Retry')),
             ],
@@ -156,7 +165,8 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
     if (_news.isEmpty) {
       return Center(
         child: Text('No news yet',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
+            style:
+                AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
       );
     }
 
@@ -187,12 +197,19 @@ class _TrendingNewsPageState extends State<TrendingNewsPage> {
             return _TrendingNewsCard(
               tag: item.category,
               title: item.title,
-              time: _formatTime(item.publishedAt.isNotEmpty ? item.publishedAt : item.createdAt),
+              time: _formatTime(item.publishedAt.isNotEmpty
+                  ? item.publishedAt
+                  : item.createdAt),
               category: item.category,
               imageUrl: item.imageUrl,
               onTap: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => NewsDetailPage(news: item)),
+                  MaterialPageRoute(
+                    builder: (_) => AppPageScaffold(
+                      page: NewsDetailPage(news: item),
+                      currentIndex: 3,
+                    ),
+                  ),
                 );
               },
             );

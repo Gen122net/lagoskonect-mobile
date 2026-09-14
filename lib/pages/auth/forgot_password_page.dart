@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
+import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
 import 'package:lagoskonnect/widgets/common/app_text_field.dart';
 import 'package:lagoskonnect/pages/auth/forgot_otp_page.dart';
@@ -14,12 +16,43 @@ class ForgotPasswordPage extends StatefulWidget {
 }
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
-  final _phone = TextEditingController();
+  final _identifier = TextEditingController();
+  bool _sending = false;
+  String? _error;
 
   @override
   void dispose() {
-    _phone.dispose();
+    _identifier.dispose();
     super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final value = _identifier.text.trim();
+    if (value.isEmpty) {
+      setState(() => _error = 'Enter your phone number or email');
+      return;
+    }
+
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+
+    final authService = context.read<AuthService>();
+    final response = await authService.forgotPassword(identifier: value);
+
+    if (!mounted) return;
+    setState(() => _sending = false);
+
+    if (response.isSuccess) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ForgotOtpPage(phone: value),
+        ),
+      );
+    } else {
+      setState(() => _error = response.error?.message ?? 'Could not send code. Try again.');
+    }
   }
 
   @override
@@ -27,7 +60,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text('Forget Password', style: AppTextStyles.headlineSmall),
+        title: const Text('Forget Password', style: AppTextStyles.headlineSmall),
         backgroundColor: AppColors.bg,
         elevation: 0,
         leading: IconButton(
@@ -50,41 +83,40 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               Text('Recover Your Account', style: AppTextStyles.headlineMedium),
               const SizedBox(height: 8),
               Text(
-                "Enter your registered phone number below. We'll send a 6-digit verification code to reset your password.",
+                "Enter your registered phone number or email. We'll send a 6-digit verification code to reset your password.",
                 textAlign: TextAlign.center,
                 style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 32),
               AppTextField(
-                label: 'Phone Number',
+                label: 'Phone Number or Email',
                 hint: '801 234 5678',
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                prefix: const Icon(Icons.phone_outlined, size: 20, color: AppColors.textMuted),
+                controller: _identifier,
+                keyboardType: TextInputType.emailAddress,
+                prefix: const Icon(Icons.person_outline_rounded, size: 20, color: AppColors.textMuted),
+                errorText: _error,
               ),
               const Spacer(),
               AppButton(
                 text: 'Send OTP',
+                isLoading: _sending,
                 trailing: const Icon(Icons.arrow_forward, size: 18, color: Colors.white),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ForgotOtpPage(phone: _phone.text.trim()),
-                    ),
-                  );
-                },
+                onPressed: _submit,
               ),
               const SizedBox(height: 12),
-              Text.rich(
-                TextSpan(
-                  text: 'Remember your password? ',
-                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
-                  children: [
-                    TextSpan(
-                      text: 'Login',
-                      style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
-                    ),
-                  ],
+              GestureDetector(
+                onTap: () => Navigator.of(context).maybePop(),
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Remember your password? ',
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                    children: [
+                      TextSpan(
+                        text: 'Login',
+                        style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

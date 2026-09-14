@@ -120,6 +120,19 @@ class _WelcomePageState extends State<WelcomePage> {
                 trailing: const Icon(Icons.arrow_forward, size: 18, color: Colors.white),
                 onPressed: _getStarted,
               ),
+              const SizedBox(height: 12),
+              Text.rich(
+                TextSpan(
+                  text: 'Not in $lgaName? ',
+                  style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                  children: [
+                    TextSpan(
+                      text: 'Change LGA',
+                      style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: AppDimensions.paddingL),
             ],
           ),

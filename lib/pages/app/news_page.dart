@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/news_service.dart';
 import 'package:lagoskonnect/models/news.dart';
 import 'package:lagoskonnect/widgets/common/news_card.dart';
+import 'package:lagoskonnect/pages/app/news_detail_page.dart';
+import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
@@ -16,7 +18,7 @@ class NewsPage extends StatefulWidget {
 
 class _NewsPageState extends State<NewsPage> {
   List<News> _news = [];
-  bool _isLoading = true;
+  bool _isLoading = false;
   bool _hasMore = true;
   int _currentPage = 1;
   String? _errorMessage;
@@ -43,7 +45,8 @@ class _NewsPageState extends State<NewsPage> {
         _currentPage++;
       });
     } else {
-      setState(() => _errorMessage = response.error?.message ?? 'Failed to load news');
+      setState(() =>
+          _errorMessage = response.error?.message ?? 'Failed to load news');
     }
 
     setState(() => _isLoading = false);
@@ -97,7 +100,17 @@ class _NewsPageState extends State<NewsPage> {
                             child: Center(child: CircularProgressIndicator()),
                           );
                         }
-                        return NewsCard(news: _news[index]);
+                        final news = _news[index];
+                        return NewsCard(
+                          news: news,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => AppPageScaffold(
+                                page: NewsDetailPage(news: news),
+                              ),
+                            ),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -118,7 +131,8 @@ class _NewsPageState extends State<NewsPage> {
           const SizedBox(height: 16),
           Text(
             _errorMessage ?? 'Something went wrong',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+            style: AppTextStyles.bodyMedium
+                .copyWith(color: AppColors.textSecondary),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),

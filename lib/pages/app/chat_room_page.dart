@@ -29,11 +29,21 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   bool _isLoading = true;
   bool _isSending = false;
   String? _errorMessage;
+  int? _onlineCount;
 
   @override
   void initState() {
     super.initState();
     _fetchMessages();
+    _fetchOnlineCount();
+  }
+
+  Future<void> _fetchOnlineCount() async {
+    final response = await context.read<ChatService>().fetchOnlineCount(widget.lgaId);
+    if (!mounted) return;
+    if (response.isSuccess && response.data != null) {
+      setState(() => _onlineCount = response.data!);
+    }
   }
 
   @override
@@ -58,7 +68,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
     } else {
-      setState(() => _errorMessage = response.error?.message ?? 'Failed to load messages');
+      setState(() =>
+          _errorMessage = response.error?.message ?? 'Failed to load messages');
     }
 
     setState(() => _isLoading = false);
@@ -77,7 +88,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     _msgController.clear();
 
     final chatService = context.read<ChatService>();
-    final response = await chatService.sendMessage(lgaId: widget.lgaId, text: text);
+    final response =
+        await chatService.sendMessage(lgaId: widget.lgaId, text: text);
 
     if (!mounted) return;
     setState(() => _isSending = false);
@@ -87,7 +99,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(response.error?.message ?? 'Message failed to send')),
+        SnackBar(
+            content: Text(response.error?.message ?? 'Message failed to send')),
       );
     }
   }
@@ -112,7 +125,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
             Expanded(
               child: Text(
                 '${widget.lgaName} LGA',
-                style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w700),
+                style: AppTextStyles.titleMedium
+                    .copyWith(fontWeight: FontWeight.w700),
               ),
             ),
           ],
@@ -121,6 +135,28 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       body: SafeArea(
         child: Column(
           children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              color: AppColors.bg,
+              child: Row(
+                children: [
+                  Text(
+                    _onlineCount != null
+                        ? '$_onlineCount ACTIVE MEMBER${_onlineCount == 1 ? '' : 'S'}'
+                        : 'ACTIVE MEMBERS',
+                    style: AppTextStyles.overline
+                        .copyWith(color: AppColors.success),
+                  ),
+                  const Spacer(),
+                  const Icon(Icons.search_rounded,
+                      size: 19, color: AppColors.textMuted),
+                  const SizedBox(width: 12),
+                  const Icon(Icons.more_vert_rounded,
+                      size: 19, color: AppColors.textMuted),
+                ],
+              ),
+            ),
             Expanded(child: _buildBody(myId)),
 
             // Input Bar
@@ -140,7 +176,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onSubmitted: (_) => _send(),
                     ),
@@ -152,7 +189,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.send_rounded, color: AppColors.primary),
+                        : const Icon(Icons.send_rounded,
+                            color: AppColors.primary),
                     onPressed: _isSending ? null : _send,
                   ),
                 ],
@@ -175,8 +213,10 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_errorMessage!, textAlign: TextAlign.center,
-                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+              Text(_errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               TextButton(onPressed: _fetchMessages, child: const Text('Retry')),
             ],
@@ -187,7 +227,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
     if (_messages.isEmpty) {
       return Center(
         child: Text('No messages yet. Say hello!',
-            style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
+            style:
+                AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
       );
     }
 
@@ -204,7 +245,8 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
           child: Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+            constraints: BoxConstraints(
+                maxWidth: MediaQuery.of(context).size.width * 0.75),
             decoration: BoxDecoration(
               color: isMe ? AppColors.primary : AppColors.surface,
               borderRadius: BorderRadius.only(

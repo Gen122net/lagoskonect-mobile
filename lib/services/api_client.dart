@@ -98,6 +98,8 @@ class ApiClient {
           return http.get(uri, headers: headers);
         case 'POST':
           return http.post(uri, headers: headers, body: encodedBody);
+        case 'PUT':
+          return http.put(uri, headers: headers, body: encodedBody);
         case 'PATCH':
           return http.patch(uri, headers: headers, body: encodedBody);
         case 'DELETE':
@@ -210,6 +212,27 @@ class ApiClient {
       final headers = auth ? _buildHeaders(includeAuth: true) : _buildHeaders(includeAuth: false);
       final response = await _makeRequest(
         'PATCH',
+        uri,
+        body: body,
+        headers: headers,
+      );
+      return _processResponse<T>(response, parser);
+    } catch (e) {
+      return _handleError<T>(e);
+    }
+  }
+
+  Future<ApiResponse<T>> putTyped<T>(
+    String path,
+    T Function(Map<String, dynamic> json) parser, {
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl$path');
+      final headers = auth ? _buildHeaders(includeAuth: true) : _buildHeaders(includeAuth: false);
+      final response = await _makeRequest(
+        'PUT',
         uri,
         body: body,
         headers: headers,

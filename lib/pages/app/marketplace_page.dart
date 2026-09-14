@@ -6,6 +6,7 @@ import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 import 'package:lagoskonnect/models/marketplace_listing.dart';
 import 'package:lagoskonnect/services/marketplace_service.dart';
 import 'package:lagoskonnect/pages/app/product_detail_page.dart';
+import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 
 class MarketplacePage extends StatefulWidget {
   const MarketplacePage({super.key});
@@ -47,7 +48,9 @@ class _MarketplacePageState extends State<MarketplacePage> {
     final service = context.read<MarketplaceService>();
     final response = await service.fetchListings(
       type: _typeFilter,
-      search: _searchController.text.trim().isEmpty ? null : _searchController.text.trim(),
+      search: _searchController.text.trim().isEmpty
+          ? null
+          : _searchController.text.trim(),
     );
 
     if (!mounted) return;
@@ -58,7 +61,8 @@ class _MarketplacePageState extends State<MarketplacePage> {
         _errorMessage = null;
       });
     } else {
-      setState(() => _errorMessage = response.error?.message ?? 'Failed to load listings');
+      setState(() =>
+          _errorMessage = response.error?.message ?? 'Failed to load listings');
     }
 
     setState(() => _isLoading = false);
@@ -81,7 +85,8 @@ class _MarketplacePageState extends State<MarketplacePage> {
             height: 40,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.paddingL),
               itemCount: _tabs.length,
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, i) {
@@ -98,9 +103,11 @@ class _MarketplacePageState extends State<MarketplacePage> {
                     color: active ? AppColors.white : AppColors.textPrimary,
                   ),
                   backgroundColor: AppColors.surface,
-                  side: BorderSide(color: active ? AppColors.primary : AppColors.border),
+                  side: BorderSide(
+                      color: active ? AppColors.primary : AppColors.border),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppDimensions.borderRadiusFull),
+                    borderRadius:
+                        BorderRadius.circular(AppDimensions.borderRadiusFull),
                   ),
                   showCheckmark: false,
                 );
@@ -111,14 +118,16 @@ class _MarketplacePageState extends State<MarketplacePage> {
 
           // Search
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
+            padding:
+                const EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
             child: TextField(
               controller: _searchController,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _fetchListings(),
               decoration: InputDecoration(
                 hintText: 'Search products, services, or locations...',
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                prefixIcon: const Icon(Icons.search_rounded,
+                    color: AppColors.textMuted),
                 filled: true,
                 fillColor: AppColors.bg,
               ),
@@ -128,11 +137,15 @@ class _MarketplacePageState extends State<MarketplacePage> {
 
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppDimensions.paddingL, 0, AppDimensions.paddingL, 8,
+              AppDimensions.paddingL,
+              0,
+              AppDimensions.paddingL,
+              8,
             ),
             child: Text(
               _isLoading ? 'Loading…' : 'Showing ${_items.length} listings',
-              style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+              style: AppTextStyles.caption
+                  .copyWith(color: AppColors.textSecondary),
             ),
           ),
 
@@ -153,10 +166,13 @@ class _MarketplacePageState extends State<MarketplacePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 40, color: AppColors.textMuted),
+              const Icon(Icons.cloud_off_rounded,
+                  size: 40, color: AppColors.textMuted),
               const SizedBox(height: 12),
-              Text(_errorMessage!, textAlign: TextAlign.center,
-                  style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary)),
+              Text(_errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodyMedium
+                      .copyWith(color: AppColors.textSecondary)),
               const SizedBox(height: 12),
               TextButton(onPressed: _fetchListings, child: const Text('Retry')),
             ],
@@ -166,7 +182,9 @@ class _MarketplacePageState extends State<MarketplacePage> {
     }
     if (_items.isEmpty) {
       return Center(
-        child: Text('No listings yet', style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
+        child: Text('No listings yet',
+            style:
+                AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
       );
     }
 
@@ -175,7 +193,10 @@ class _MarketplacePageState extends State<MarketplacePage> {
       color: AppColors.primary,
       child: GridView.builder(
         padding: const EdgeInsets.fromLTRB(
-          AppDimensions.paddingL, 0, AppDimensions.paddingL, 24,
+          AppDimensions.paddingL,
+          0,
+          AppDimensions.paddingL,
+          24,
         ),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
@@ -190,7 +211,11 @@ class _MarketplacePageState extends State<MarketplacePage> {
             item: item,
             onTap: () {
               Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => ProductDetailPage(listing: item)),
+                MaterialPageRoute(
+                  builder: (_) => AppPageScaffold(
+                    page: ProductDetailPage(listing: item),
+                  ),
+                ),
               );
             },
           );
@@ -207,6 +232,9 @@ class _ListingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final imageUrl =
+        item.image ?? (item.images.isNotEmpty ? item.images.first : null);
+
     return Material(
       color: AppColors.bg,
       borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
@@ -226,31 +254,37 @@ class _ListingCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     ClipRRect(
-                      borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(14)),
                       child: Container(
                         color: AppColors.surfaceHover,
-                        child: item.image != null && item.image!.isNotEmpty
+                        child: imageUrl != null && imageUrl.isNotEmpty
                             ? Image.network(
-                                item.image!,
+                                imageUrl,
                                 fit: BoxFit.cover,
                                 errorBuilder: (_, __, ___) => const Icon(
-                                    Icons.image_outlined, color: AppColors.textMuted, size: 40),
+                                    Icons.image_outlined,
+                                    color: AppColors.textMuted,
+                                    size: 40),
                               )
-                            : const Icon(Icons.image_outlined, color: AppColors.textMuted, size: 40),
+                            : const Icon(Icons.image_outlined,
+                                color: AppColors.textMuted, size: 40),
                       ),
                     ),
                     Positioned(
                       top: 8,
                       left: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           item.type == 'service' ? 'Service' : 'Product',
-                          style: AppTextStyles.labelSmall.copyWith(color: AppColors.white, fontSize: 10),
+                          style: AppTextStyles.labelSmall
+                              .copyWith(color: AppColors.white, fontSize: 10),
                         ),
                       ),
                     ),
@@ -262,22 +296,49 @@ class _ListingCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: AppTextStyles.labelMedium),
+                    Text(item.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.labelMedium),
                     const SizedBox(height: 4),
                     Text(
                       item.formattedPrice,
-                      style: AppTextStyles.titleSmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700),
+                      style: AppTextStyles.titleSmall.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700),
                     ),
+                    if (item.unit != null && item.unit!.isNotEmpty)
+                      Text(
+                        'per ${item.unit}',
+                        style: AppTextStyles.caption
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                    const SizedBox(height: 4),
+                    if (item.rating != null)
+                      Row(
+                        children: [
+                          const Icon(Icons.star_rounded,
+                              size: 14, color: AppColors.gold),
+                          const SizedBox(width: 2),
+                          Text(
+                            '${item.rating!.toStringAsFixed(1)} (${item.reviewCount})',
+                            style: AppTextStyles.caption
+                                .copyWith(color: AppColors.textSecondary),
+                          ),
+                        ],
+                      ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textMuted),
+                        const Icon(Icons.location_on_outlined,
+                            size: 12, color: AppColors.textMuted),
                         const SizedBox(width: 2),
                         Expanded(
                           child: Text(item.lgaName ?? '—',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTextStyles.caption.copyWith(color: AppColors.textMuted, fontSize: 10)),
+                              style: AppTextStyles.caption.copyWith(
+                                  color: AppColors.textMuted, fontSize: 10)),
                         ),
                       ],
                     ),

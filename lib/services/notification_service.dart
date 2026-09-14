@@ -18,6 +18,18 @@ class NotificationService {
     );
   }
 
+  Future<ApiResponse<int>> fetchUnreadCount() async {
+    final response = await apiClient.getTyped<Map<String, dynamic>>(
+      '/notifications/unread-count',
+      (json) => json,
+      auth: true,
+    );
+    if (response.isSuccess && response.data != null) {
+      return ApiResponse.success(response.data!['count'] as int? ?? 0);
+    }
+    return ApiResponse.error(response.error);
+  }
+
   Future<ApiResponse<bool>> markNotificationRead(int id) async {
     final response = await apiClient.patchTyped<Map<String, dynamic>>(
       '/notifications/$id/read',
@@ -34,15 +46,6 @@ class NotificationService {
       (json) => json,
       auth: true,
       body: {},
-    );
-    return ApiResponse.success(response.isSuccess);
-  }
-
-  Future<ApiResponse<bool>> deleteNotification(int id) async {
-    final response = await apiClient.deleteTyped<Map<String, dynamic>>(
-      '/notifications/$id',
-      (json) => json,
-      auth: true,
     );
     return ApiResponse.success(response.isSuccess);
   }

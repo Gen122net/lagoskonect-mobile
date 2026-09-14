@@ -58,6 +58,19 @@ class ChatService {
     );
   }
 
+  Future<ApiResponse<int>> fetchOnlineCount(int lgaId) async {
+    final response = await apiClient.getTyped<Map<String, dynamic>>(
+      '/chat/online-count',
+      (json) => json,
+      queryParams: {'lgaId': lgaId.toString()},
+      auth: true,
+    );
+    if (response.isSuccess && response.data != null) {
+      return ApiResponse.success(response.data!['count'] as int? ?? 0);
+    }
+    return ApiResponse.error(response.error);
+  }
+
   Future<ApiResponse<bool>> markMessagesRead(int lgaId) async {
     final response = await apiClient.postTyped<Map<String, dynamic>>(
       '/chat/mark-read',

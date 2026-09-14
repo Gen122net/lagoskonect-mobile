@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
+import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
 import 'package:lagoskonnect/widgets/common/app_text_field.dart';
 
 class ResetPasswordPage extends StatefulWidget {
-  const ResetPasswordPage({super.key});
+  final String resetToken;
+  const ResetPasswordPage({super.key, required this.resetToken});
 
   @override
   State<ResetPasswordPage> createState() => _ResetPasswordPageState();
@@ -17,6 +20,8 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
   final _confirm = TextEditingController();
   bool _obs1 = true;
   bool _obs2 = true;
+  bool _submitting = false;
+  String? _error;
 
   double get _strength {
     final p = _pass.text;
@@ -42,12 +47,47 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
     super.dispose();
   }
 
+  Future<void> _submit() async {
+    if (_pass.text.length < 8) {
+      setState(() => _error = 'Password must be at least 8 characters');
+      return;
+    }
+    if (_pass.text != _confirm.text) {
+      setState(() => _error = 'Passwords do not match');
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    final authService = context.read<AuthService>();
+    final response = await authService.resetPassword(
+      resetToken: widget.resetToken,
+      newPassword: _pass.text,
+    );
+
+    if (!mounted) return;
+    setState(() => _submitting = false);
+
+    if (response.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password reset successfully. Please log in.')),
+      );
+      Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+    } else {
+      setState(() => _error = response.error?.message ??
+          'Could not reset password. Your code may have expired — start again.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text('Reset Password', style: AppTextStyles.headlineSmall),
+        title: const Text('Reset Password', style: AppTextStyles.headlineSmall),
         backgroundColor: AppColors.bg,
         elevation: 0,
         leading: IconButton(
@@ -79,7 +119,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               hint: 'Enter New Password',
               controller: _pass,
               obscureText: _obs1,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _error = null),
               suffix: IconButton(
                 icon: Icon(_obs1 ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
                 onPressed: () => setState(() => _obs1 = !_obs1),
@@ -133,23 +173,21 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               hint: 'Confirm your password',
               controller: _confirm,
               obscureText: _obs2,
+              onChanged: (_) => setState(() => _error = null),
               suffix: IconButton(
                 icon: Icon(_obs2 ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
                 onPressed: () => setState(() => _obs2 = !_obs2),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: AppTextStyles.caption.copyWith(color: AppColors.error)),
+            ],
             const Spacer(),
             AppButton(
               text: 'Reset Password',
-              onPressed: () {
-                if (_pass.text.length < 8 || _pass.text != _confirm.text) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Passwords must match and be 8+ characters')),
-                  );
-                  return;
-                }
-                Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
-              },
+              isLoading: _submitting,
+              onPressed: _submit,
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false),

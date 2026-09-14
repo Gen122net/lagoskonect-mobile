@@ -31,7 +31,8 @@ class MarketplaceService {
     );
   }
 
-  Future<ApiResponse<MarketplaceListing>> fetchListingBySlug(String slug) async {
+  Future<ApiResponse<MarketplaceListing>> fetchListingBySlug(
+      String slug) async {
     return await apiClient.getTyped<MarketplaceListing>(
       '/marketplace/listings/$slug',
       (json) => MarketplaceListing.fromJson(json),
@@ -39,7 +40,21 @@ class MarketplaceService {
     );
   }
 
-  Future<ApiResponse<List<MarketplaceReview>>> fetchReviews(int listingId) async {
+  /// Toggles the current user's favorite on a listing. Returns the new state.
+  Future<ApiResponse<bool>> toggleFavorite(int listingId) async {
+    final response = await apiClient.postTyped<Map<String, dynamic>>(
+      '/marketplace/listings/$listingId/favorite',
+      (json) => json,
+      auth: true,
+    );
+    if (response.isSuccess && response.data != null) {
+      return ApiResponse.success(response.data!['favorite'] as bool? ?? false);
+    }
+    return ApiResponse.error(response.error);
+  }
+
+  Future<ApiResponse<List<MarketplaceReview>>> fetchReviews(
+      int listingId) async {
     final response = await apiClient.getTyped<Map<String, dynamic>>(
       '/marketplace/listings/$listingId/reviews',
       (json) => json,
@@ -68,6 +83,9 @@ class MarketplaceService {
         if (comment != null && comment.isNotEmpty) 'comment': comment,
       },
     );
-    return ApiResponse.success(response.isSuccess);
+    if (response.isSuccess) {
+      return ApiResponse.success(true);
+    }
+    return ApiResponse.error(response.error);
   }
 }

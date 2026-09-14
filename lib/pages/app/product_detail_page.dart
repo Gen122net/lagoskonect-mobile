@@ -26,6 +26,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   bool _loadingDetail = true;
   List<MarketplaceReview> _reviews = [];
   bool _loadingReviews = true;
+  bool _togglingFavorite = false;
 
   @override
   void initState() {
@@ -58,6 +59,31 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       setState(() => _reviews = response.data!);
     }
     setState(() => _loadingReviews = false);
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (_togglingFavorite) return;
+    setState(() => _togglingFavorite = true);
+    final service = context.read<MarketplaceService>();
+    final response = await service.toggleFavorite(_listing.id);
+    if (!mounted) return;
+    setState(() {
+      _togglingFavorite = false;
+      if (response.isSuccess && response.data != null) {
+        _listing = _listing.copyWithFavorite(response.data!);
+      }
+    });
+    if (response.isError) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(response.error?.message ?? 'Could not update favorite'),
+      ));
+    }
+  }
+
+  void _openListing(MarketplaceListing listing) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ProductDetailPage(listing: listing)),
+    );
   }
 
   Future<void> _submitReview() async {
@@ -203,12 +229,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () {},
-                        icon: const Icon(Icons.favorite_border_rounded, size: 18),
-                        label: const Text('Save'),
+                        onPressed: _togglingFavorite ? null : _toggleFavorite,
+                        icon: Icon(
+                          listing.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          size: 18,
+                          color: listing.isFavorite ? AppColors.error : AppColors.textPrimary,
+                        ),
+                        label: Text(listing.isFavorite ? 'Saved' : 'Save'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.textPrimary,
-                          side: const BorderSide(color: AppColors.border),
+                          side: BorderSide(
+                            color: listing.isFavorite ? AppColors.error : AppColors.border,
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(AppDimensions.borderRadiusBtn),
@@ -427,8 +459,79 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           else
             ..._reviews.map(_buildReviewTile),
 
+          if (listing.similar.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Text('You May Also Like', style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 210,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: listing.similar.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => _buildSimilarCard(listing.similar[index]),
+              ),
+            ),
+          ],
+
           const SizedBox(height: 32),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSimilarCard(MarketplaceListing item) {
+    return GestureDetector(
+      onTap: () => _openListing(item),
+      child: Container(
+        width: 150,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
+          border: Border.all(color: AppColors.borderLight),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimensions.borderRadiusLG - 1)),
+              child: AspectRatio(
+                aspectRatio: 4 / 3,
+                child: Container(
+                  color: AppColors.surfaceHover,
+                  child: item.image != null && item.image!.isNotEmpty
+                      ? Image.network(
+                          item.image!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                              Icons.image_outlined, size: 32, color: AppColors.textMuted),
+                        )
+                      : const Icon(Icons.image_outlined, size: 32, color: AppColors.textMuted),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.labelMedium.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.formattedPrice,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.labelSmall.copyWith(color: AppColors.primary, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

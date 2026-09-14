@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:lagoskonnect/pages/app/create_post_page.dart';
+import 'package:lagoskonnect/pages/app/referral_page.dart';
+import 'package:lagoskonnect/pages/app/chat_list_page.dart';
+import 'package:lagoskonnect/pages/app/news_page.dart';
+import 'package:lagoskonnect/pages/app/news_detail_page.dart';
+import 'package:lagoskonnect/pages/main_page.dart';
+import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/services/news_service.dart';
@@ -96,7 +102,8 @@ class _HomePageState extends State<HomePage> {
                     AppDimensions.paddingL,
                     AppDimensions.paddingS,
                   ),
-                  child: Text('Recent News', style: AppTextStyles.headlineSmall),
+                  child:
+                      Text('Recent News', style: AppTextStyles.headlineSmall),
                 ),
               ),
 
@@ -113,7 +120,8 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.all(AppDimensions.paddingL),
                     child: Text(
                       'No news yet',
-                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
+                      style: AppTextStyles.bodyMedium
+                          .copyWith(color: AppColors.textMuted),
                     ),
                   ),
                 )
@@ -172,19 +180,22 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text(
                       'Home',
-                      style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
+                      style: AppTextStyles.labelMedium
+                          .copyWith(color: AppColors.primary),
                     ),
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${_greeting()}, $firstName!',
-                  style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.w700),
+                  style: AppTextStyles.titleLarge
+                      .copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$lga, $dateStr',
-                  style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                  style: AppTextStyles.caption
+                      .copyWith(color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -196,7 +207,8 @@ class _HomePageState extends State<HomePage> {
               border: Border.all(color: AppColors.borderLight),
             ),
             child: IconButton(
-              onPressed: () => Navigator.of(context).pushNamed('/notifications'),
+              onPressed: () =>
+                  Navigator.of(context).pushNamed('/notifications'),
               icon: const Icon(Icons.notifications_none_rounded, size: 22),
               color: AppColors.textPrimary,
             ),
@@ -245,7 +257,8 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Text(
                         'His Excellency\nBabajide Sanwo-Olu',
-                        style: AppTextStyles.labelSmall.copyWith(color: AppColors.white),
+                        style: AppTextStyles.labelSmall
+                            .copyWith(color: AppColors.white),
                       ),
                       const SizedBox(height: 4),
                       Text(
@@ -286,7 +299,8 @@ class _HomePageState extends State<HomePage> {
       width: isActive ? 16 : 6,
       height: 6,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.white : AppColors.white.withValues(alpha: 0.5),
+        color:
+            isActive ? AppColors.white : AppColors.white.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(3),
       ),
     );
@@ -301,7 +315,11 @@ class _HomePageState extends State<HomePage> {
         iconColor: AppColors.primary,
         title: 'Read local news',
         subtitle: "What's happening near you",
-        onTap: () {},
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const AppPageScaffold(page: NewsPage()),
+          ),
+        ),
       ),
       _QuickAction(
         icon: Icons.card_giftcard_outlined,
@@ -309,7 +327,11 @@ class _HomePageState extends State<HomePage> {
         iconColor: AppColors.warning,
         title: 'Earn ₦250 per referral',
         subtitle: 'Invite friends to LagosKonect',
-        onTap: () {},
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const AppPageScaffold(page: ReferralPage()),
+          ),
+        ),
       ),
       _QuickAction(
         icon: Icons.forum_outlined,
@@ -317,7 +339,11 @@ class _HomePageState extends State<HomePage> {
         iconColor: AppColors.info,
         title: 'Join community chat',
         subtitle: 'Talk with your neighbours',
-        onTap: () {},
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const AppPageScaffold(page: ChatListPage()),
+          ),
+        ),
       ),
     ];
 
@@ -363,10 +389,15 @@ class _HomePageState extends State<HomePage> {
               Text('Reels', style: AppTextStyles.headlineSmall),
               const Spacer(),
               GestureDetector(
-                onTap: () {},
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const MainPage(initialIndex: 1),
+                  ),
+                ),
                 child: Text(
                   'See All >',
-                  style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
+                  style: AppTextStyles.labelMedium
+                      .copyWith(color: AppColors.primary),
                 ),
               ),
             ],
@@ -378,30 +409,35 @@ class _HomePageState extends State<HomePage> {
               ? Center(
                   child: Text(
                     'No reels yet',
-                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted),
+                    style: AppTextStyles.bodySmall
+                        .copyWith(color: AppColors.textMuted),
                   ),
                 )
               : ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.paddingL),
                   itemCount: _reels.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
                   itemBuilder: (context, i) {
                     final r = _reels[i];
                     return ClipRRect(
-                      borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
+                      borderRadius:
+                          BorderRadius.circular(AppDimensions.borderRadiusMD),
                       child: Container(
                         width: 100,
                         color: AppColors.darkSurface,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            if (r.thumbnailUrl != null && r.thumbnailUrl!.isNotEmpty)
+                            if (r.thumbnailUrl != null &&
+                                r.thumbnailUrl!.isNotEmpty)
                               Image.network(r.thumbnailUrl!, fit: BoxFit.cover)
                             else
                               Container(color: AppColors.darkSurface),
                             const Center(
-                              child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 36),
+                              child: Icon(Icons.play_circle_fill,
+                                  color: Colors.white70, size: 36),
                             ),
                           ],
                         ),
@@ -465,12 +501,14 @@ class _QuickAction extends StatelessWidget {
                     Text(title, style: AppTextStyles.titleSmall),
                     Text(
                       subtitle,
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textMuted),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+              const Icon(Icons.chevron_right_rounded,
+                  color: AppColors.textMuted),
             ],
           ),
         ),
@@ -494,7 +532,13 @@ class _NewsTile extends StatelessWidget {
         color: AppColors.bg,
         borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
         child: InkWell(
-          onTap: () {},
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AppPageScaffold(
+                page: NewsDetailPage(news: news),
+              ),
+            ),
+          ),
           borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
           child: Container(
             padding: const EdgeInsets.all(10),
@@ -522,7 +566,8 @@ class _NewsTile extends StatelessWidget {
                       if (news.breaking)
                         Text(
                           'PROPOSAL',
-                          style: AppTextStyles.overline.copyWith(color: AppColors.primary),
+                          style: AppTextStyles.overline
+                              .copyWith(color: AppColors.primary),
                         ),
                       Text(
                         news.title,
@@ -535,7 +580,8 @@ class _NewsTile extends StatelessWidget {
                         news.summary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+                        style: AppTextStyles.caption
+                            .copyWith(color: AppColors.textMuted),
                       ),
                     ],
                   ),

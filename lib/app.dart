@@ -10,6 +10,9 @@ import 'package:lagoskonnect/services/notification_service.dart';
 import 'package:lagoskonnect/services/advert_service.dart';
 import 'package:lagoskonnect/services/marketplace_service.dart';
 import 'package:lagoskonnect/services/job_service.dart';
+import 'package:lagoskonnect/services/dm_service.dart';
+import 'package:lagoskonnect/services/lga_service.dart';
+import 'package:lagoskonnect/services/referral_service.dart';
 import 'package:lagoskonnect/services/storage_service.dart';
 import 'package:lagoskonnect/pages/main_page.dart';
 import 'package:lagoskonnect/pages/auth/login_page.dart';
@@ -20,6 +23,7 @@ import 'package:lagoskonnect/pages/splash_page.dart';
 import 'package:lagoskonnect/pages/onboarding_page.dart';
 import 'package:lagoskonnect/pages/auth/welcome_page.dart';
 import 'package:lagoskonnect/pages/app/notification_page.dart';
+import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 
 class LagosKonnectApp extends StatelessWidget {
   /// Lets non-widget code (e.g. the API client's 401 hook) drive navigation.
@@ -35,6 +39,8 @@ class LagosKonnectApp extends StatelessWidget {
   final AdvertService advertService;
   final MarketplaceService marketplaceService;
   final JobService jobService;
+  final LgaService lgaService;
+  final ReferralService referralService;
   final StorageService storageService;
 
   const LagosKonnectApp({
@@ -48,6 +54,8 @@ class LagosKonnectApp extends StatelessWidget {
     required this.advertService,
     required this.marketplaceService,
     required this.jobService,
+    required this.lgaService,
+    required this.referralService,
     required this.storageService,
   });
 
@@ -64,6 +72,9 @@ class LagosKonnectApp extends StatelessWidget {
         Provider.value(value: advertService),
         Provider.value(value: marketplaceService),
         Provider.value(value: jobService),
+        Provider.value(value: lgaService),
+        Provider.value(value: referralService),
+        Provider.value(value: DmService(apiClient)),
         Provider.value(value: storageService),
       ],
       child: Consumer<AuthService>(
@@ -78,12 +89,21 @@ class LagosKonnectApp extends StatelessWidget {
               '/splash': (_) => const SplashPage(),
               '/onboarding': (_) => const OnboardingPage(),
               '/welcome': (_) => const WelcomePage(),
-              '/home': (_) => const MainPage(),
               '/login': (_) => const LoginPage(),
               '/register': (_) => const RegisterPage(),
-              '/notifications': (_) => const NotificationPage(),
+              '/notifications': (_) =>
+                  const AppPageScaffold(page: NotificationPage()),
             },
             onGenerateRoute: (settings) {
+              if (settings.name == '/home') {
+                // arguments: which bottom-nav tab to land on (int), so the
+                // drawer can jump straight to a tab instead of only ever
+                // opening on Home. Defaults to Home (0).
+                final initialIndex = settings.arguments as int? ?? 0;
+                return MaterialPageRoute(
+                  builder: (_) => MainPage(initialIndex: initialIndex),
+                );
+              }
               if (settings.name == '/login/2fa') {
                 final partialToken = settings.arguments as String? ?? '';
                 return MaterialPageRoute(

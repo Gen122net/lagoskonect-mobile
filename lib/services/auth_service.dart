@@ -203,15 +203,15 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<ApiResponse<Map<String, dynamic>>> setup2fa({
-    required String password,
-  }) async {
+  /// POST /auth/2fa/setup — no password needed, the JWT is enough. Returns
+  /// {secret, otpauthUri}: `secret` for manual entry into an authenticator
+  /// app, `otpauthUri` if a QR renderer is added later.
+  Future<ApiResponse<Map<String, dynamic>>> setup2fa() async {
     setLoading(true);
     try {
       return await _apiClient!.postTyped<Map<String, dynamic>>(
         '/auth/2fa/setup',
         (json) => json,
-        body: {'password': password},
         auth: true,
       );
     } finally {
@@ -219,7 +219,10 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  Future<ApiResponse<bool>> confirm2fa({
+  /// POST /auth/2fa/confirm — verifies the first code and activates 2FA.
+  /// Returns the one-time backup codes so the caller can show them to the
+  /// user; they're never retrievable again after this call.
+  Future<ApiResponse<List<String>>> confirm2fa({
     required String code,
   }) async {
     setLoading(true);
@@ -230,7 +233,13 @@ class AuthService extends ChangeNotifier {
         body: {'code': code},
         auth: true,
       );
-      return ApiResponse.success(response.isSuccess);
+      if (response.isSuccess && response.data != null) {
+        final codes = (response.data!['backupCodes'] as List? ?? [])
+            .map((e) => e.toString())
+            .toList();
+        return ApiResponse.success(codes);
+      }
+      return ApiResponse.error(response.error);
     } finally {
       setLoading(false);
     }
@@ -286,9 +295,32 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// POST /auth/verify-identity — validates the OTP sent by [forgotPassword]
+  /// and, on success, returns a short-lived `resetToken` (15 min) to pass to
+  /// [resetPassword].
+  Future<ApiResponse<String>> verifyIdentity({
+    required String identifier,
+    required String otp,
+  }) async {
+    setLoading(true);
+    try {
+      final response = await _apiClient!.postTyped<Map<String, dynamic>>(
+        '/auth/verify-identity',
+        (json) => json,
+        body: {'identifier': identifier, 'otp': otp},
+        auth: false,
+      );
+      if (response.isSuccess && response.data != null) {
+        return ApiResponse.success(response.data!['resetToken'] as String? ?? '');
+      }
+      return ApiResponse.error(response.error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   Future<ApiResponse<bool>> resetPassword({
     required String resetToken,
-    required String otp,
     required String newPassword,
   }) async {
     setLoading(true);
@@ -298,12 +330,61 @@ class AuthService extends ChangeNotifier {
         (json) => json,
         body: {
           'resetToken': resetToken,
-          'otp': otp,
           'newPassword': newPassword,
         },
         auth: false,
       );
       return ApiResponse.success(response.isSuccess);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /// PATCH /users/me — generic profile fields (name, email, lgaId, dob, city,
+  /// address, bio, bankName, bankAccountNumber, bankAccountName, idType).
+  Future<ApiResponse<bool>> updateProfile(Map<String, dynamic> fields) async {
+    setLoading(true);
+    try {
+      final response = await _apiClient!.patchTyped<User>(
+        '/users/me',
+        (json) => User.fromJson(json),
+        body: fields,
+        auth: true,
+      );
+      if (response.isSuccess && response.data != null) {
+        _currentUser = response.data;
+        notifyListeners();
+        return ApiResponse.success(true);
+      }
+      return ApiResponse.error(response.error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /// PATCH /users/me/notif-prefs — accepts any subset of: official,
+  /// community, lgaAlerts, newLogin, reelLikes, reelComments, breakingNews.
+  Future<ApiResponse<bool>> updateNotifPrefs(Map<String, bool> prefs) async {
+    setLoading(true);
+    try {
+      final response = await _apiClient!.patchTyped<Map<String, dynamic>>(
+        '/users/me/notif-prefs',
+        (json) => json,
+        body: prefs,
+        auth: true,
+      );
+      if (response.isSuccess && response.data != null) {
+        final updated = response.data!['notifPrefs'] as Map<String, dynamic>?;
+        if (updated != null && _currentUser != null) {
+          _currentUser = User.fromJson({
+            ..._currentUser!.toJson(),
+            'notifPrefs': updated,
+          });
+          notifyListeners();
+        }
+        return ApiResponse.success(true);
+      }
+      return ApiResponse.error(response.error);
     } finally {
       setLoading(false);
     }
@@ -323,6 +404,58 @@ class AuthService extends ChangeNotifier {
       }
 
       return response;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  Future<ApiResponse<bool>> updatePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    setLoading(true);
+    try {
+      final response = await _apiClient!.patchTyped<Map<String, dynamic>>(
+        '/users/me/password',
+        (json) => json,
+        body: {
+          'currentPassword': currentPassword,
+          'newPassword': newPassword,
+        },
+        auth: true,
+      );
+      if (response.isSuccess) return ApiResponse.success(true);
+      return ApiResponse.error(response.error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /// PATCH /users/me/privacy — server only supports these two fields today
+  /// (profileVisibility: public|members|private, twoFaEnabled); pass only
+  /// what changed.
+  Future<ApiResponse<bool>> updatePrivacy({
+    String? profileVisibility,
+    bool? twoFaEnabled,
+  }) async {
+    setLoading(true);
+    try {
+      final body = <String, dynamic>{};
+      if (profileVisibility != null) body['profileVisibility'] = profileVisibility;
+      if (twoFaEnabled != null) body['twoFaEnabled'] = twoFaEnabled;
+
+      final response = await _apiClient!.patchTyped<User>(
+        '/users/me/privacy',
+        (json) => User.fromJson(json),
+        body: body,
+        auth: true,
+      );
+      if (response.isSuccess && response.data != null) {
+        _currentUser = response.data;
+        notifyListeners();
+        return ApiResponse.success(true);
+      }
+      return ApiResponse.error(response.error);
     } finally {
       setLoading(false);
     }

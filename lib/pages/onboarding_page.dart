@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
-import 'package:lagoskonnect/widgets/common/app_button.dart';
 
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
@@ -17,20 +16,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   final List<_OnboardingSlide> _slides = const [
     _OnboardingSlide(
-      image: 'assets/images/onboarding_1.png',
+      image: 'assets/images/Onboarding1.png',
       title: 'Connecting With The\nPeople',
       subtitle:
           'Join your LGA discussions and voice your opinions on matters that affect you. Your perspective shapes the future.',
     ),
     _OnboardingSlide(
-      image: 'assets/images/onboarding_2.png',
+      image: 'assets/images/Onboarding2.png',
       title: 'Share Opportunities Within\nCommunity',
       subtitle:
           'Bringing residents, leaders, youth, and businesses closer to the conversations that shape daily life.',
     ),
     _OnboardingSlide(
-      image: 'assets/images/onboarding_3.png',
-      title: 'Be Heard In Your\nL.G.A',
+      image: 'assets/images/Onboarding3.png',
+      title: 'Share Minds & Business\nOpportunity',
       subtitle:
           'Encouraging practical collaboration between Lagos West, Lagos Central and Lagos East.',
     ),
@@ -60,80 +59,113 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isLast = _currentPage == _slides.length - 1;
+    final isFirst = _currentPage == 0;
 
     return Scaffold(
       backgroundColor: AppColors.primary,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Skip button
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 12, top: 4),
-                child: TextButton(
-                  onPressed: _finishOnboarding,
-                  child: Text(
-                    'Skip',
-                    style: AppTextStyles.labelMedium.copyWith(color: AppColors.white),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF009B32), Color(0xFF005A24)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Skip button
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12, top: 4),
+                  child: TextButton(
+                    onPressed: _finishOnboarding,
+                    child: Text(
+                      'Skip',
+                      style: AppTextStyles.labelMedium
+                          .copyWith(color: AppColors.white),
+                    ),
                   ),
                 ),
               ),
-            ),
 
-            // Slides
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: _slides.length,
-                onPageChanged: (i) => setState(() => _currentPage = i),
-                itemBuilder: (context, i) => _buildSlide(_slides[i]),
-              ),
-            ),
-
-            // Dots indicator
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(_slides.length, (i) {
-                  final active = i == _currentPage;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 250),
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    height: 6,
-                    width: active ? 24 : 6,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? AppColors.white
-                          : AppColors.white.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  );
-                }),
-              ),
-            ),
-
-            // CTA
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppDimensions.paddingL,
-                0,
-                AppDimensions.paddingL,
-                AppDimensions.paddingL,
-              ),
-              child: AppButton(
-                text: isLast ? 'Get started' : 'Next',
-                trailing: Icon(
-                  isLast ? Icons.send_rounded : Icons.arrow_forward,
-                  size: 18,
-                  color: AppColors.white,
+              // Slides
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: _slides.length,
+                  onPageChanged: (i) => setState(() => _currentPage = i),
+                  itemBuilder: (context, i) => _buildSlide(_slides[i]),
                 ),
-                onPressed: _onNext,
               ),
-            ),
-          ],
+
+              // Dots indicator
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(_slides.length, (i) {
+                    final active = i == _currentPage;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      height: 6,
+                      width: active ? 24 : 6,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? AppColors.white
+                            : AppColors.white.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+
+              // CTA
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.paddingL,
+                  0,
+                  AppDimensions.paddingL,
+                  AppDimensions.paddingL,
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 40,
+                  child: ElevatedButton(
+                    onPressed: _onNext,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0x332D8C51),
+                      foregroundColor: AppColors.white,
+                      elevation: 0,
+                      side: BorderSide(
+                          color: AppColors.white.withValues(alpha: 0.2)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                            AppDimensions.borderRadiusFull),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (isFirst) ...[
+                          const Icon(Icons.send_rounded, size: 16),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(isFirst ? 'Get started' : 'Next'),
+                        if (!isFirst) ...[
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward, size: 16),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -157,7 +189,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 errorBuilder: (_, __, ___) => Container(
                   decoration: BoxDecoration(
                     color: AppColors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
+                    borderRadius:
+                        BorderRadius.circular(AppDimensions.borderRadiusLG),
                   ),
                   child: const Icon(
                     Icons.image_outlined,

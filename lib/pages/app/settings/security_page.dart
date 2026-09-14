@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
+import 'package:lagoskonnect/services/auth_service.dart';
 
 class SecurityPage extends StatefulWidget {
   const SecurityPage({super.key});
@@ -19,8 +22,17 @@ class _SecurityPageState extends State<SecurityPage> {
   bool _obscureCurrent = true;
   bool _obscureNew = true;
   bool _obscureConfirm = true;
-  bool _twoFactorEnabled = false;
   String? _error;
+
+  bool _loading2fa = true;
+  bool _busy2fa = false;
+  bool _twoFactorEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load2faStatus();
+  }
 
   @override
   void dispose() {
@@ -30,7 +42,18 @@ class _SecurityPageState extends State<SecurityPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _load2faStatus() async {
+    final response = await context.read<AuthService>().check2faStatus();
+    if (!mounted) return;
+    setState(() {
+      if (response.isSuccess && response.data != null) {
+        _twoFactorEnabled = response.data!['twoFaEnabled'] as bool? ?? false;
+      }
+      _loading2fa = false;
+    });
+  }
+
+  Future<void> _submit() async {
     final current = _currentController.text.trim();
     final next = _newController.text.trim();
     final confirm = _confirmController.text.trim();
@@ -49,13 +72,278 @@ class _SecurityPageState extends State<SecurityPage> {
     }
 
     setState(() => _error = null);
-    // TODO: wire to PATCH /users/me/password
+    final response = await context.read<AuthService>().updatePassword(
+          currentPassword: current,
+          newPassword: next,
+        );
+    if (!mounted) return;
+    if (!response.isSuccess) {
+      setState(() =>
+          _error = response.error?.message ?? 'Could not update password.');
+      return;
+    }
     _currentController.clear();
     _newController.clear();
     _confirmController.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Password updated')),
     );
+  }
+
+  Future<void> _onToggle2fa(bool wantEnabled) async {
+    if (_busy2fa) return;
+    if (wantEnabled) {
+      await _enable2fa();
+    } else {
+      await _disable2fa();
+    }
+  }
+
+  Future<void> _enable2fa() async {
+    setState(() => _busy2fa = true);
+    final auth = context.read<AuthService>();
+    final setupResponse = await auth.setup2fa();
+    if (!mounted) return;
+    setState(() => _busy2fa = false);
+
+    if (!setupResponse.isSuccess || setupResponse.data == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(setupResponse.error?.message ?? 'Could not start 2FA setup'),
+        backgroundColor: AppColors.error,
+      ));
+      return;
+    }
+
+    final secret = setupResponse.data!['secret'] as String? ?? '';
+    final confirmed = await _showSetupDialog(secret);
+    if (!confirmed || !mounted) return;
+
+    setState(() => _twoFactorEnabled = true);
+  }
+
+  /// Walks the user through: copy the secret into an authenticator app →
+  /// enter the 6-digit code it produces → shows the one-time backup codes.
+  /// Returns true once 2FA is actually confirmed & active.
+  Future<bool> _showSetupDialog(String secret) async {
+    final codeController = TextEditingController();
+    String? dialogError;
+    var submitting = false;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Set up authenticator app'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '1. Add a new account in Google Authenticator, Authy, or similar, using manual entry.\n2. Enter this key:',
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: SelectableText(
+                      secret,
+                      style: AppTextStyles.titleSmall.copyWith(
+                        fontFamily: 'monospace',
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '3. Enter the 6-digit code it shows:',
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: codeController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      counterText: '',
+                      hintText: '123456',
+                    ),
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(dialogError!, style: AppTextStyles.bodySmall.copyWith(color: AppColors.error)),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          final code = codeController.text.trim();
+                          if (code.length != 6) {
+                            setDialogState(() => dialogError = 'Enter the 6-digit code');
+                            return;
+                          }
+                          setDialogState(() {
+                            submitting = true;
+                            dialogError = null;
+                          });
+                          final response =
+                              await context.read<AuthService>().confirm2fa(code: code);
+                          submitting = false;
+                          if (response.isSuccess && response.data != null) {
+                            if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+                            if (mounted) await _showBackupCodes(response.data!);
+                          } else {
+                            setDialogState(() => dialogError =
+                                response.error?.message ?? 'Incorrect code, try again');
+                          }
+                        },
+                  child: const Text('Confirm'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    codeController.dispose();
+    return confirmed ?? false;
+  }
+
+  Future<void> _showBackupCodes(List<String> codes) {
+    return showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Save your backup codes'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Two-factor authentication is now on. Store these codes somewhere safe — '
+              'each one lets you sign in once if you lose access to your authenticator app. '
+              'They will not be shown again.',
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: SelectableText(
+                codes.join('\n'),
+                style: AppTextStyles.bodyMedium.copyWith(fontFamily: 'monospace', height: 1.8),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text("I've saved these"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _disable2fa() async {
+    final codeController = TextEditingController();
+    String? dialogError;
+    var submitting = false;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            return AlertDialog(
+              title: const Text('Turn off two-factor authentication?'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Enter your current authenticator code to confirm.',
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: codeController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(counterText: '', hintText: '123456'),
+                  ),
+                  if (dialogError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(dialogError!, style: AppTextStyles.bodySmall.copyWith(color: AppColors.error)),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          final code = codeController.text.trim();
+                          if (code.length != 6) {
+                            setDialogState(() => dialogError = 'Enter the 6-digit code');
+                            return;
+                          }
+                          setDialogState(() {
+                            submitting = true;
+                            dialogError = null;
+                          });
+                          final response =
+                              await context.read<AuthService>().disable2fa(code: code);
+                          submitting = false;
+                          if (response.isSuccess) {
+                            if (dialogContext.mounted) Navigator.of(dialogContext).pop(true);
+                          } else {
+                            setDialogState(() => dialogError =
+                                response.error?.message ?? 'Incorrect code, try again');
+                          }
+                        },
+                  child: const Text('Turn off'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    codeController.dispose();
+    if (confirmed == true && mounted) {
+      setState(() => _twoFactorEnabled = false);
+    }
   }
 
   @override
@@ -108,7 +396,6 @@ class _SecurityPageState extends State<SecurityPage> {
           ],
           const SizedBox(height: 20),
           AppButton(text: 'Update password', onPressed: _submit),
-
           const SizedBox(height: 32),
           Text(
             'TWO-FACTOR AUTHENTICATION',
@@ -133,14 +420,17 @@ class _SecurityPageState extends State<SecurityPage> {
                 ),
               ),
               const SizedBox(width: 16),
-              Switch(
-                value: _twoFactorEnabled,
-                onChanged: (v) => setState(() => _twoFactorEnabled = v),
-                activeColor: AppColors.white,
-                activeTrackColor: AppColors.primary,
-                inactiveThumbColor: AppColors.textMuted,
-                inactiveTrackColor: AppColors.surfaceHover,
-              ),
+              _loading2fa || _busy2fa
+                  ? const SizedBox(
+                      width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Switch(
+                      value: _twoFactorEnabled,
+                      onChanged: _onToggle2fa,
+                      activeColor: AppColors.white,
+                      activeTrackColor: AppColors.primary,
+                      inactiveThumbColor: AppColors.textMuted,
+                      inactiveTrackColor: AppColors.surfaceHover,
+                    ),
             ],
           ),
         ],

@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
+import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
 import 'package:lagoskonnect/pages/auth/reset_password_page.dart';
 
@@ -20,10 +22,19 @@ class _ForgotOtpPageState extends State<ForgotOtpPage> {
   final _nodes = List.generate(6, (_) => FocusNode());
   int _seconds = 54;
   Timer? _timer;
+  bool _verifying = false;
+  bool _resending = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    setState(() => _seconds = 54);
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (_seconds <= 0) {
         t.cancel();
@@ -44,6 +55,58 @@ class _ForgotOtpPageState extends State<ForgotOtpPage> {
 
   String get _code => _ctrls.map((c) => c.text).join();
 
+  Future<void> _verify() async {
+    if (_code.length < 6) {
+      setState(() => _error = 'Enter the full 6-digit code');
+      return;
+    }
+
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+
+    final authService = context.read<AuthService>();
+    final response = await authService.verifyIdentity(
+      identifier: widget.phone,
+      otp: _code,
+    );
+
+    if (!mounted) return;
+    setState(() => _verifying = false);
+
+    if (response.isSuccess && response.data != null && response.data!.isNotEmpty) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => ResetPasswordPage(resetToken: response.data!),
+        ),
+      );
+    } else {
+      setState(() => _error = response.error?.message ?? 'Invalid or expired code');
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() => _resending = true);
+    final authService = context.read<AuthService>();
+    final response = await authService.forgotPassword(identifier: widget.phone);
+    if (!mounted) return;
+    setState(() => _resending = false);
+
+    if (response.isSuccess) {
+      for (final c in _ctrls) c.clear();
+      setState(() => _error = null);
+      _startTimer();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('A new code has been sent')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(response.error?.message ?? 'Could not resend code')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final mins = (_seconds ~/ 60).toString().padLeft(2, '0');
@@ -52,7 +115,7 @@ class _ForgotOtpPageState extends State<ForgotOtpPage> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text('OTP Verification', style: AppTextStyles.headlineSmall),
+        title: const Text('OTP Verification', style: AppTextStyles.headlineSmall),
         backgroundColor: AppColors.bg,
         elevation: 0,
         leading: IconButton(
@@ -79,7 +142,7 @@ class _ForgotOtpPageState extends State<ForgotOtpPage> {
                 style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
                 children: [
                   TextSpan(
-                    text: widget.phone.isEmpty ? '+234 801 234 5678' : widget.phone,
+                    text: widget.phone.isEmpty ? 'your phone' : widget.phone,
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.textPrimary,
                       fontWeight: FontWeight.w600,
@@ -102,15 +165,29 @@ class _ForgotOtpPageState extends State<ForgotOtpPage> {
                     maxLength: 1,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(counterText: ''),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      enabledBorder: _error != null
+                          ? OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(color: AppColors.error),
+                            )
+                          : null,
+                    ),
                     onChanged: (v) {
+                      if (_error != null) setState(() => _error = null);
                       if (v.isNotEmpty && i < 5) _nodes[i + 1].requestFocus();
                       if (v.isEmpty && i > 0) _nodes[i - 1].requestFocus();
+                      if (v.isNotEmpty && i == 5 && _code.length == 6) _verify();
                     },
                   ),
                 );
               }),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: AppTextStyles.caption.copyWith(color: AppColors.error)),
+            ],
             const SizedBox(height: 20),
             Text('Resend code in', style: AppTextStyles.caption.copyWith(color: AppColors.textMuted)),
             const SizedBox(height: 8),
@@ -128,32 +205,16 @@ class _ForgotOtpPageState extends State<ForgotOtpPage> {
             const Spacer(),
             AppButton(
               text: 'Verify Code',
+              isLoading: _verifying,
               trailing: const Icon(Icons.verified_outlined, size: 18, color: Colors.white),
-              onPressed: () {
-                if (_code.length < 6) return;
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const ResetPasswordPage()),
-                );
-              },
+              onPressed: _verify,
             ),
             const SizedBox(height: 12),
             AppButton(
               text: "Didn't receive a code? Resend",
               variant: AppButtonVariant.outline,
-              onPressed: _seconds == 0
-                  ? () => setState(() {
-                _seconds = 54;
-                _timer?.cancel();
-                _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-                  if (_seconds <= 0) {
-                    t.cancel();
-                    setState(() {});
-                    return;
-                  }
-                  setState(() => _seconds--);
-                });
-              })
-                  : null,
+              isLoading: _resending,
+              onPressed: _seconds == 0 ? _resend : null,
             ),
             const SizedBox(height: 8),
           ],

@@ -25,6 +25,8 @@ class MarketplaceListing {
   final int? sellerId;
   final bool isMine;
   final MarketplaceSeller? seller;
+  final bool isFavorite;
+  final List<MarketplaceListing> similar;
 
   const MarketplaceListing({
     required this.id,
@@ -51,6 +53,8 @@ class MarketplaceListing {
     this.sellerId,
     this.isMine = false,
     this.seller,
+    this.isFavorite = false,
+    this.similar = const [],
   });
 
   /// "₦26,000" / "Price on request" when null.
@@ -96,6 +100,44 @@ class MarketplaceListing {
       seller: json['seller'] is Map<String, dynamic>
           ? MarketplaceSeller.fromJson(json['seller'] as Map<String, dynamic>)
           : null,
+      isFavorite: json['isFavorite'] as bool? ?? false,
+      similar: (json['similar'] as List?)
+              ?.map((e) => MarketplaceListing.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+    );
+  }
+
+  /// Returns a copy with just [isFavorite] swapped — used for the optimistic
+  /// UI update after the toggle-favorite call.
+  MarketplaceListing copyWithFavorite(bool value) {
+    return MarketplaceListing(
+      id: id,
+      type: type,
+      category: category,
+      title: title,
+      slug: slug,
+      price: price,
+      isNegotiable: isNegotiable,
+      unit: unit,
+      lgaName: lgaName,
+      status: status,
+      isFeatured: isFeatured,
+      views: views,
+      rating: rating,
+      reviewCount: reviewCount,
+      image: image,
+      sellerName: sellerName,
+      createdAt: createdAt,
+      description: description,
+      images: images,
+      lgaId: lgaId,
+      contactPhone: contactPhone,
+      sellerId: sellerId,
+      isMine: isMine,
+      seller: seller,
+      isFavorite: value,
+      similar: similar,
     );
   }
 

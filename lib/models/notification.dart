@@ -41,6 +41,22 @@ class AppNotification {
     );
   }
 
+  AppNotification copyWithRead(bool read) {
+    return AppNotification(
+      id: id,
+      userId: userId,
+      category: category,
+      priority: priority,
+      title: title,
+      body: body,
+      actorName: actorName,
+      actorAvatarUrl: actorAvatarUrl,
+      linkTo: linkTo,
+      isRead: read,
+      createdAt: createdAt,
+    );
+  }
+
   static List<AppNotification> listFromJson(dynamic data) {
     if (data is List) {
       return data

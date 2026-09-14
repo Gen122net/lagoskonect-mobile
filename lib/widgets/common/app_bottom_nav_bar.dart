@@ -14,20 +14,33 @@ class AppBottomNavBar extends StatelessWidget {
   });
 
   static const List<BottomNavItem> _items = [
-    BottomNavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Home'),
-    BottomNavItem(icon: Icons.play_circle_outline, activeIcon: Icons.play_circle_filled, label: 'Reels'),
-    BottomNavItem(icon: Icons.chat_bubble_outline, activeIcon: Icons.chat_bubble, label: 'Chats'),
-    BottomNavItem(icon: Icons.trending_up, activeIcon: Icons.trending_up, label: 'Trending'),
-    BottomNavItem(icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
+    BottomNavItem(
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_rounded,
+        label: 'Home'),
+    BottomNavItem(
+        icon: Icons.play_circle_outline,
+        activeIcon: Icons.play_circle_filled,
+        label: 'Reels'),
+    BottomNavItem(
+        icon: Icons.chat_bubble_outline,
+        activeIcon: Icons.chat_bubble,
+        label: 'Chats'),
+    BottomNavItem(
+        icon: Icons.trending_up,
+        activeIcon: Icons.trending_up,
+        label: 'Trending'),
+    BottomNavItem(
+        icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: AppDimensions.bottomNavHeight + 16,
       decoration: BoxDecoration(
         color: AppColors.bg,
-        border: const Border(top: BorderSide(color: AppColors.border, width: 1)),
+        border:
+            const Border(top: BorderSide(color: AppColors.border, width: 1)),
         boxShadow: [
           BoxShadow(
             color: AppColors.shadowSm,
@@ -38,38 +51,44 @@ class AppBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: List.generate(_items.length, (index) {
-            final item = _items[index];
-            final isActive = index == currentIndex;
+        child: SizedBox(
+          height: AppDimensions.bottomNavHeight,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: List.generate(_items.length, (index) {
+              final item = _items[index];
+              final isActive = index == currentIndex;
 
-            return Expanded(
-              child: InkWell(
-                onTap: () => onTap(index),
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      isActive ? item.activeIcon : item.icon,
-                      color: isActive ? AppColors.primary : AppColors.textMuted,
-                      size: AppDimensions.iconL,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.label,
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: isActive ? AppColors.primary : AppColors.textMuted,
-                        fontSize: 10,
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onTap(index),
+                  splashColor: Colors.transparent,
+                  highlightColor: Colors.transparent,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        isActive ? item.activeIcon : item.icon,
+                        color:
+                            isActive ? AppColors.primary : AppColors.textMuted,
+                        size: AppDimensions.iconL,
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        item.label,
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: isActive
+                              ? AppColors.primary
+                              : AppColors.textMuted,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
+          ),
         ),
       ),
     );

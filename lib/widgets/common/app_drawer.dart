@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
+import 'package:lagoskonnect/services/notification_service.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
@@ -8,30 +9,62 @@ import 'package:lagoskonnect/widgets/common/avatar.dart';
 // Pages
 import 'package:lagoskonnect/pages/app/jobs_page.dart';
 import 'package:lagoskonnect/pages/app/marketplace_page.dart';
-import 'package:lagoskonnect/pages/app/trending_news_page.dart';
+import 'package:lagoskonnect/pages/app/news_page.dart';
 import 'package:lagoskonnect/pages/app/notification_page.dart';
 import 'package:lagoskonnect/pages/app/profile_page.dart';
 import 'package:lagoskonnect/pages/app/referral_page.dart';
 import 'package:lagoskonnect/pages/app/settings/settings_page.dart';
 import 'package:lagoskonnect/pages/app/chat_list_page.dart';
+import 'package:lagoskonnect/pages/app/messages_page.dart';
 import 'package:lagoskonnect/pages/app/create_post_page.dart';
 import 'package:lagoskonnect/pages/app/help_center_page.dart';
 import 'package:lagoskonnect/pages/app/events_page.dart';
+import 'package:lagoskonnect/pages/main_page.dart';
+import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 
-class AppDrawer extends StatelessWidget {
+class AppDrawer extends StatefulWidget {
   final String currentRoute;
 
   const AppDrawer({super.key, this.currentRoute = '/home'});
 
-  void _go(BuildContext context, Widget page) {
+  @override
+  State<AppDrawer> createState() => _AppDrawerState();
+}
+
+class _AppDrawerState extends State<AppDrawer> {
+  int _unreadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchUnreadCount();
+  }
+
+  Future<void> _fetchUnreadCount() async {
+    final response = await context.read<NotificationService>().fetchUnreadCount();
+    if (!mounted) return;
+    if (response.isSuccess && response.data != null) {
+      setState(() => _unreadCount = response.data!);
+    }
+  }
+
+  Future<void> _go(BuildContext context, Widget page, {int currentIndex = 0}) {
     Navigator.of(context).pop(); // close drawer first
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AppPageScaffold(
+          page: page,
+          currentIndex: currentIndex,
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final authService = context.watch<AuthService>();
     final user = authService.currentUser;
+    final currentRoute = widget.currentRoute;
 
     return Drawer(
       backgroundColor: AppColors.bg,
@@ -56,13 +89,15 @@ class AppDrawer extends StatelessWidget {
                       children: [
                         Text(
                           user?.displayName ?? 'John Doe',
-                          style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w700),
+                          style: AppTextStyles.titleMedium
+                              .copyWith(fontWeight: FontWeight.w700),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          'Alimosho, LGA',
-                          style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
+                          user?.lgaName != null ? '${user!.lgaName}, LGA' : '—',
+                          style: AppTextStyles.caption
+                              .copyWith(color: AppColors.textSecondary),
                         ),
                       ],
                     ),
@@ -71,7 +106,6 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
             const Divider(color: AppColors.borderLight),
-
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -83,13 +117,14 @@ class AppDrawer extends StatelessWidget {
                       isActive: currentRoute == '/home',
                       onTap: () {
                         Navigator.of(context).pop();
-                        Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
+                        Navigator.of(context)
+                            .pushNamedAndRemoveUntil('/home', (_) => false);
                       },
                     ),
                     _DrawerItem(
                       icon: Icons.show_chart_rounded,
                       label: 'News',
-                      onTap: () => _go(context, const TrendingNewsPage()),
+                      onTap: () => _go(context, const NewsPage()),
                     ),
                     _DrawerItem(
                       icon: Icons.work_outline_rounded,
@@ -105,8 +140,12 @@ class AppDrawer extends StatelessWidget {
                       icon: Icons.movie_creation_outlined,
                       label: 'Reels',
                       onTap: () {
-                        // Reels is tab index 1 — for now push home; tab switch can come later
                         Navigator.of(context).pop();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const MainPage(initialIndex: 1),
+                          ),
+                        );
                       },
                     ),
                     _DrawerItem(
@@ -117,7 +156,7 @@ class AppDrawer extends StatelessWidget {
                     _DrawerItem(
                       icon: Icons.mail_outline_rounded,
                       label: 'Messages',
-                      onTap: () => _go(context, const ChatListPage()),
+                      onTap: () => _go(context, const MessagesPage()),
                     ),
                     _DrawerItem(
                       icon: Icons.add_box_outlined,
@@ -127,8 +166,14 @@ class AppDrawer extends StatelessWidget {
                     _DrawerItem(
                       icon: Icons.notifications_none_rounded,
                       label: 'Notifications',
-                      badgeCount: 12,
-                      onTap: () => _go(context, const NotificationPage()),
+                      badgeCount: _unreadCount,
+                      onTap: () {
+                        // Refresh the badge once the user comes back — the
+                        // notifications page is where they get marked read.
+                        _go(context, const NotificationPage()).then((_) {
+                          if (mounted) _fetchUnreadCount();
+                        });
+                      },
                     ),
                     _DrawerItem(
                       icon: Icons.star_border_rounded,
@@ -159,9 +204,7 @@ class AppDrawer extends StatelessWidget {
                 ),
               ),
             ),
-
             const Divider(color: AppColors.borderLight),
-
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Column(
@@ -177,7 +220,8 @@ class AppDrawer extends StatelessWidget {
                     color: const Color(0xFFF97316),
                     onTap: () {
                       authService.logout();
-                      Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+                      Navigator.of(context)
+                          .pushNamedAndRemoveUntil('/login', (route) => false);
                     },
                   ),
                 ],
@@ -232,7 +276,8 @@ class _DrawerItem extends StatelessWidget {
         child: Row(
           children: [
             customLeading ??
-                Icon(icon, size: 24, color: isActive ? activeColor : inactiveColor),
+                Icon(icon,
+                    size: 24, color: isActive ? activeColor : inactiveColor),
             const SizedBox(width: 16),
             Expanded(
               child: Text(

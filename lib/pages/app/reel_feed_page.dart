@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/reel_service.dart';
 import 'package:lagoskonnect/models/reel.dart';
 import 'package:lagoskonnect/widgets/reel_widget.dart';
+import 'package:lagoskonnect/widgets/common/app_drawer.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 
 class ReelFeedPage extends StatefulWidget {
@@ -66,6 +67,11 @@ class _ReelFeedPageState extends State<ReelFeedPage> {
       child: Scaffold(
         backgroundColor: Colors.black,
         extendBodyBehindAppBar: true,
+        // Reached both as a pushed detail view (back pops it) and as the
+        // "Reels" tab root (nothing to pop to) — the top-left button below
+        // switches behaviour based on which context it's in, and the drawer
+        // is always here as a second way out of the tab.
+        drawer: const AppDrawer(currentRoute: '/reels'),
         body: Stack(
           children: [
             if (_isLoading && _reels.isEmpty)
@@ -93,9 +99,21 @@ class _ReelFeedPageState extends State<ReelFeedPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
                   children: [
-                    _circleIconButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
-                      onTap: () => Navigator.of(context).maybePop(),
+                    // Pushed as a detail view → pop. Shown as the tab root
+                    // (nothing to pop to) → open the drawer instead of a
+                    // dead-end back arrow.
+                    Builder(
+                      builder: (ctx) {
+                        final canPop = Navigator.of(ctx).canPop();
+                        return _circleIconButton(
+                          icon: canPop
+                              ? Icons.arrow_back_ios_new_rounded
+                              : Icons.menu_rounded,
+                          onTap: () => canPop
+                              ? Navigator.of(ctx).maybePop()
+                              : Scaffold.of(ctx).openDrawer(),
+                        );
+                      },
                     ),
                     const SizedBox(width: 12),
                     Text(

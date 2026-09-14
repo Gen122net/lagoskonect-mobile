@@ -1,0 +1,40 @@
+# Flutter
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+
+# Android
+android/app/src/main/google-services.json
+android/app/src/profile/google-services.json
+android/app/src/debug/google-services.json
+android/app/build/
+android/.gradle/
+**/gradle.properties
+**/gradle-wrapper.properties
+
+# iOS
+ios/Flutter/App.framework
+ios/Flutter/flutter_export_environment.sh
+ios/Pods/
+ios/Runner.xcodeproj/project.xcworkspace
+ios/Runner.xcworkspace
+ios/Runner/AppStoreProfile.*
+ios/Runner/Info.plist
+ios/Runner/GoogleService-Info.plist
+
+# Env
+.env
+**/assets/.env
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Other
+.DS_Store
+Thumbs.db

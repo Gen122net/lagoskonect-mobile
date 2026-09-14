@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
+import 'package:lagoskonnect/services/lga_service.dart';
+import 'package:lagoskonnect/models/lga.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
@@ -32,6 +34,26 @@ class _RegisterPageState extends State<RegisterPage> {
   bool _obscurePassword = true;
   int? _selectedLgaId;
   String? _selectedGender;
+
+  List<LGA> _lgas = [];
+  bool _loadingLgas = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchLgas();
+  }
+
+  Future<void> _fetchLgas() async {
+    final response = await context.read<LgaService>().fetchLgas();
+    if (!mounted) return;
+    setState(() {
+      if (response.isSuccess && response.data != null) {
+        _lgas = response.data!;
+      }
+      _loadingLgas = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -128,17 +150,14 @@ class _RegisterPageState extends State<RegisterPage> {
 
                 AppDropdownField<int>(
                   label: 'Local Government Area',
-                  hint: 'Select your area',
+                  hint: _loadingLgas ? 'Loading areas…' : 'Select your area',
                   value: _selectedLgaId,
                   prefix: const Icon(Icons.location_on_outlined, size: 20, color: AppColors.textMuted),
-                  items: const [
-                    DropdownMenuItem(value: 1, child: Text('Agege')),
-                    DropdownMenuItem(value: 2, child: Text('Alimosho')),
-                    DropdownMenuItem(value: 3, child: Text('Ikeja')),
-                    DropdownMenuItem(value: 4, child: Text('Lagos Island')),
-                    // Add the rest of the LGAs here
+                  items: [
+                    for (final lga in _lgas)
+                      DropdownMenuItem(value: lga.id, child: Text(lga.name)),
                   ],
-                  onChanged: (v) => setState(() => _selectedLgaId = v),
+                  onChanged: _loadingLgas ? null : (v) => setState(() => _selectedLgaId = v),
                   validator: (v) => v != null ? null : 'Please select an LGA',
                 ),
                 const SizedBox(height: AppDimensions.paddingM),
