@@ -1,4 +1,4 @@
-# LagosKonnect — Mobile
+# LagosKonnect - Mobile
 
 Flutter client for LagosKonnect, the civic-engagement platform for Lagos
 residents. It is the mobile counterpart of the production web app and talks to
