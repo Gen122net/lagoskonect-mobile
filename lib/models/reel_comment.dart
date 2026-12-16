@@ -21,6 +21,18 @@ class ReelComment {
     required this.createdAt,
   });
 
+  ReelComment copyWithReplyCount(int count) => ReelComment(
+        id: id,
+        reelId: reelId,
+        parentId: parentId,
+        userId: userId,
+        userName: userName,
+        avatarUrl: avatarUrl,
+        text: text,
+        replyCount: count,
+        createdAt: createdAt,
+      );
+
   factory ReelComment.fromJson(Map<String, dynamic> json) {
     return ReelComment(
       id: json['id'] as int? ?? 0,

@@ -40,6 +40,20 @@ class MarketplaceService {
     );
   }
 
+  /// GET /marketplace/users/:id/listings — a member's active/sold listings.
+  /// The server returns a bare list, so reuse the paginated decoder.
+  Future<ApiResponse<List<MarketplaceListing>>> fetchUserListings(int userId) async {
+    final response = await apiClient.getPaginatedTyped<MarketplaceListing>(
+      '/marketplace/users/$userId/listings',
+      (json) => MarketplaceListing.fromJson(json),
+      auth: true,
+    );
+    if (response.isSuccess && response.data != null) {
+      return ApiResponse.success(response.data!.data);
+    }
+    return ApiResponse.error(response.error);
+  }
+
   /// Toggles the current user's favorite on a listing. Returns the new state.
   Future<ApiResponse<bool>> toggleFavorite(int listingId) async {
     final response = await apiClient.postTyped<Map<String, dynamic>>(

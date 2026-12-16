@@ -13,6 +13,10 @@ import 'package:lagoskonnect/services/job_service.dart';
 import 'package:lagoskonnect/services/dm_service.dart';
 import 'package:lagoskonnect/services/lga_service.dart';
 import 'package:lagoskonnect/services/referral_service.dart';
+import 'package:lagoskonnect/services/support_service.dart';
+import 'package:lagoskonnect/services/challenge_service.dart';
+import 'package:lagoskonnect/services/event_service.dart';
+import 'package:lagoskonnect/services/user_service.dart';
 import 'package:lagoskonnect/services/storage_service.dart';
 import 'package:lagoskonnect/pages/main_page.dart';
 import 'package:lagoskonnect/pages/auth/login_page.dart';
@@ -41,6 +45,10 @@ class LagosKonnectApp extends StatelessWidget {
   final JobService jobService;
   final LgaService lgaService;
   final ReferralService referralService;
+  final SupportService supportService;
+  final ChallengeService challengeService;
+  final EventService eventService;
+  final UserService userService;
   final StorageService storageService;
 
   const LagosKonnectApp({
@@ -56,6 +64,10 @@ class LagosKonnectApp extends StatelessWidget {
     required this.jobService,
     required this.lgaService,
     required this.referralService,
+    required this.supportService,
+    required this.challengeService,
+    required this.eventService,
+    required this.userService,
     required this.storageService,
   });
 
@@ -74,13 +86,17 @@ class LagosKonnectApp extends StatelessWidget {
         Provider.value(value: jobService),
         Provider.value(value: lgaService),
         Provider.value(value: referralService),
+        Provider.value(value: supportService),
+        Provider.value(value: challengeService),
+        Provider.value(value: eventService),
+        Provider.value(value: userService),
         Provider.value(value: DmService(apiClient)),
         Provider.value(value: storageService),
       ],
       child: Consumer<AuthService>(
         builder: (context, auth, _) {
           return MaterialApp(
-            title: 'Lagos Konnect',
+            title: 'LagosKonect',
             debugShowCheckedModeBanner: false,
             navigatorKey: LagosKonnectApp.navigatorKey,
             theme: AppTheme.lightTheme,

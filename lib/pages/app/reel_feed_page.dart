@@ -8,28 +8,58 @@ import 'package:lagoskonnect/widgets/common/app_drawer.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 
 class ReelFeedPage extends StatefulWidget {
-  const ReelFeedPage({super.key});
+  /// False while this page is alive but off-screen — MainPage keeps every
+  /// tab mounted in an IndexedStack so switching tabs doesn't lose scroll
+  /// position, but that means a reel left playing here carried on in the
+  /// background, audio and all, until the user came back to this tab.
+  final bool active;
+
+  const ReelFeedPage({super.key, this.active = true});
 
   @override
   State<ReelFeedPage> createState() => _ReelFeedPageState();
 }
 
-class _ReelFeedPageState extends State<ReelFeedPage> {
+class _ReelFeedPageState extends State<ReelFeedPage> with WidgetsBindingObserver {
   List<Reel> _reels = [];
   bool _isLoading = true;
   bool _hasMore = true;
   int _currentPage = 1;
   String? _errorMessage;
   final PageController _pageController = PageController();
+  int _visibleIndex = 0;
+  bool _appInForeground = true;
+
+  /// Only the one reel actually on screen — this tab, this page, app in the
+  /// foreground — is ever allowed to play.
+  bool _activeAt(int index) => widget.active && _appInForeground && index == _visibleIndex;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fetchReels();
   }
 
   @override
+  void didUpdateWidget(covariant ReelFeedPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Tab switched away/back — rebuild so the visible reel's play state
+    // follows `active` (handled by ReelWidget's own didUpdateWidget).
+    if (oldWidget.active != widget.active) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final inForeground = state == AppLifecycleState.resumed;
+    if (inForeground != _appInForeground) {
+      setState(() => _appInForeground = inForeground);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     super.dispose();
   }
@@ -86,11 +116,16 @@ class _ReelFeedPageState extends State<ReelFeedPage> {
                 scrollDirection: Axis.vertical,
                 itemCount: _reels.length,
                 onPageChanged: (index) {
+                  setState(() => _visibleIndex = index);
                   if (index >= _reels.length - 2 && _hasMore) {
                     _fetchReels();
                   }
                 },
-                itemBuilder: (context, index) => ReelWidget(reel: _reels[index]),
+                itemBuilder: (context, index) => ReelWidget(
+                  key: ValueKey(_reels[index].reelId),
+                  reel: _reels[index],
+                  active: _activeAt(index),
+                ),
               ),
 
             // Top bar (Back + Reels title + Search + More)

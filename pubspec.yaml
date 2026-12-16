@@ -1,7 +1,7 @@
 name: lagoskonnect
 description: Lagos Konnect - Civic engagement platform for Lagos residents
 publish_to: 'none'
-version: 1.0.0
+version: 1.0.1+2
 environment:
   sdk: '>=3.4.0 <4.0.0'
 
@@ -17,6 +17,8 @@ dependencies:
   video_player: ^2.8.2
   chewie: ^1.13.1
   flutter_dotenv: ^5.1.0
+  url_launcher: ^6.3.0
+  image_picker: ^1.2.3
 
 dev_dependencies:
   flutter_test:

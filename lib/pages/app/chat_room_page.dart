@@ -8,6 +8,7 @@ import 'package:lagoskonnect/models/chat_message.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/services/chat_service.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
+import 'package:lagoskonnect/pages/app/user_profile_page.dart';
 
 /// The LGA group chat room — one room per LGA, matching the server's
 /// /chat/messages (scoped by lgaId), not a 1:1 conversation.
@@ -30,6 +31,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   bool _isSending = false;
   String? _errorMessage;
   int? _onlineCount;
+  bool _searching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
@@ -50,7 +54,14 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   void dispose() {
     _msgController.dispose();
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  List<ChatMessage> get _visibleMessages {
+    if (_searchQuery.isEmpty) return _messages;
+    final q = _searchQuery.toLowerCase();
+    return _messages.where((m) => (m.text ?? '').toLowerCase().contains(q)).toList();
   }
 
   Future<void> _fetchMessages() async {
@@ -149,14 +160,51 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                         .copyWith(color: AppColors.success),
                   ),
                   const Spacer(),
-                  const Icon(Icons.search_rounded,
-                      size: 19, color: AppColors.textMuted),
-                  const SizedBox(width: 12),
-                  const Icon(Icons.more_vert_rounded,
-                      size: 19, color: AppColors.textMuted),
+                  IconButton(
+                    icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded,
+                        size: 19, color: AppColors.textMuted),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() {
+                      _searching = !_searching;
+                      if (!_searching) {
+                        _searchController.clear();
+                        _searchQuery = '';
+                      }
+                    }),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert_rounded,
+                        size: 19, color: AppColors.textMuted),
+                    onSelected: (v) {
+                      if (v == 'refresh') _fetchMessages();
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: 'refresh', child: Text('Refresh')),
+                    ],
+                  ),
                 ],
               ),
             ),
+            if (_searching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'Search messages…',
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppDimensions.borderRadiusFull),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
             Expanded(child: _buildBody(myId)),
 
             // Input Bar
@@ -232,21 +280,31 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       );
     }
 
-    return ListView.builder(
+    final visible = _visibleMessages;
+    if (_searchQuery.isNotEmpty && visible.isEmpty) {
+      return Center(
+        child: Text('No messages match "$_searchQuery"',
+            style:
+                AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted)),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _fetchMessages,
+      color: AppColors.primary,
+      child: ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.all(AppDimensions.paddingL),
-      itemCount: _messages.length,
+      itemCount: visible.length,
       itemBuilder: (context, i) {
-        final msg = _messages[i];
+        final msg = visible[i];
         final isMe = myId != null && msg.userId == myId;
 
-        return Align(
-          alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
+        final bubble = Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.75),
+                maxWidth: MediaQuery.of(context).size.width * (isMe ? 0.75 : 0.66)),
             decoration: BoxDecoration(
               color: isMe ? AppColors.primary : AppColors.surface,
               borderRadius: BorderRadius.only(
@@ -261,13 +319,16 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (!isMe)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: Text(
-                      msg.userName,
-                      style: AppTextStyles.caption.copyWith(
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
+                  GestureDetector(
+                    onTap: () => openUserProfile(context, msg.userName),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: Text(
+                        msg.userName,
+                        style: AppTextStyles.caption.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -287,9 +348,30 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 ),
               ],
             ),
-          ),
+          );
+
+        if (isMe) {
+          return Align(alignment: Alignment.centerRight, child: bubble);
+        }
+        // Other members: their picture sits beside the message, and tapping
+        // it (or their name) opens their profile.
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8, top: 2),
+              child: AvatarWidget(
+                imageUrl: msg.avatarUrl,
+                fallbackText: msg.userName,
+                size: 34,
+                onTap: () => openUserProfile(context, msg.userName),
+              ),
+            ),
+            Flexible(child: bubble),
+          ],
         );
       },
+      ),
     );
   }
 

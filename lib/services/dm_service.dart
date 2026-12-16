@@ -37,6 +37,17 @@ class DmService {
     );
   }
 
+  /// POST /dm/conversations — opens (or reuses) the private conversation with
+  /// another member.
+  Future<ApiResponse<DmConversation>> startConversation(int userId) {
+    return apiClient.postTyped<DmConversation>(
+      '/dm/conversations',
+      (json) => DmConversation.fromJson(json),
+      body: {'userId': userId},
+      auth: true,
+    );
+  }
+
   Future<ApiResponse<PaginatedResult<DmMessage>>> fetchMessages(
       int conversationId) {
     return apiClient.getPaginatedTyped<DmMessage>(

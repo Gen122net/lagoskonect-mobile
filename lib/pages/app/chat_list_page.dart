@@ -24,6 +24,7 @@ class _ChatListPageState extends State<ChatListPage> {
   bool _isLoading = true;
   String? _errorMessage;
   final TextEditingController _searchController = TextEditingController();
+  String _query = '';
 
   @override
   void initState() {
@@ -58,8 +59,18 @@ class _ChatListPageState extends State<ChatListPage> {
     setState(() => _isLoading = false);
   }
 
+  List<ChatPreview> get _filtered {
+    if (_query.isEmpty) return _conversations;
+    final q = _query.toLowerCase();
+    return _conversations.where((c) {
+      return c.name.toLowerCase().contains(q) ||
+          (c.lastMessage?.text.toLowerCase().contains(q) ?? false);
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final conversations = _filtered;
     return Scaffold(
       backgroundColor: AppColors.bg,
       // Only reachable via a back arrow when pushed from the drawer itself;
@@ -74,15 +85,15 @@ class _ChatListPageState extends State<ChatListPage> {
           children: [
             const AppLogo(size: 28),
             const SizedBox(width: 8),
-            Text('Messages',
+            Text('Community Chat',
                 style: AppTextStyles.headlineSmall
                     .copyWith(fontWeight: FontWeight.w700)),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.edit_square, color: AppColors.primary),
-            onPressed: () {},
+            icon: const Icon(Icons.refresh_rounded, color: AppColors.primary),
+            onPressed: _fetchConversations,
           ),
         ],
       ),
@@ -95,10 +106,20 @@ class _ChatListPageState extends State<ChatListPage> {
                   horizontal: AppDimensions.paddingL, vertical: 12),
               child: TextField(
                 controller: _searchController,
+                onChanged: (v) => setState(() => _query = v.trim()),
                 decoration: InputDecoration(
-                  hintText: 'Search conversations, sellers, neighbors...',
+                  hintText: 'Search communities...',
                   prefixIcon: const Icon(Icons.search_rounded,
                       color: AppColors.textMuted),
+                  suffixIcon: _query.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _query = '');
+                          },
+                        ),
                   contentPadding: const EdgeInsets.symmetric(vertical: 12),
                 ),
               ),
@@ -112,16 +133,21 @@ class _ChatListPageState extends State<ChatListPage> {
                       ? Center(
                           child: Text(_errorMessage!,
                               style: AppTextStyles.bodyMedium))
-                      : _conversations.isEmpty
-                          ? _buildEmpty()
+                      : conversations.isEmpty
+                          ? (_query.isNotEmpty
+                              ? Center(
+                                  child: Text('No communities match "$_query"',
+                                      style: AppTextStyles.bodyMedium
+                                          .copyWith(color: AppColors.textSecondary)))
+                              : _buildEmpty())
                           : ListView.separated(
-                              itemCount: _conversations.length,
+                              itemCount: conversations.length,
                               separatorBuilder: (_, __) => const Divider(
                                   height: 1,
                                   color: AppColors.borderLight,
                                   indent: 72),
                               itemBuilder: (context, index) {
-                                final conv = _conversations[index];
+                                final conv = conversations[index];
                                 final hasUnread = conv.unreadCount > 0;
 
                                 return ListTile(
@@ -129,27 +155,9 @@ class _ChatListPageState extends State<ChatListPage> {
                                     horizontal: AppDimensions.paddingL,
                                     vertical: 4,
                                   ),
-                                  leading: Stack(
-                                    children: [
-                                      AvatarWidget(
-                                        size: 48,
-                                        fallbackText: conv.name,
-                                      ),
-                                      Positioned(
-                                        right: 0,
-                                        bottom: 0,
-                                        child: Container(
-                                          width: 12,
-                                          height: 12,
-                                          decoration: BoxDecoration(
-                                            color: AppColors.success,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                                color: Colors.white, width: 2),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  leading: AvatarWidget(
+                                    size: 48,
+                                    fallbackText: conv.name,
                                   ),
                                   title: Text(
                                     conv.name,

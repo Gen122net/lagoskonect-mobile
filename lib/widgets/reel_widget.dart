@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
 import 'package:lagoskonnect/models/reel.dart';
+import 'package:lagoskonnect/services/reel_service.dart';
+import 'package:lagoskonnect/pages/app/user_profile_page.dart';
+import 'package:lagoskonnect/widgets/reel_comments_sheet.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
 
 class ReelWidget extends StatefulWidget {
   final Reel reel;
-  const ReelWidget({super.key, required this.reel});
+  /// Whether this reel is the one actually on screen right now. Defaults to
+  /// true for standalone uses (e.g. opened full-screen from a profile) where
+  /// there's no feed of competing reels to silence.
+  final bool active;
+  const ReelWidget({super.key, required this.reel, this.active = true});
 
   @override
   State<ReelWidget> createState() => _ReelWidgetState();
@@ -16,13 +24,63 @@ class _ReelWidgetState extends State<ReelWidget> {
   VideoPlayerController? _controller;
   bool _isPlaying = true;
   late bool _isLiked;
+  late int _likes;
+  late int _commentCount;
+  bool _liking = false;
 
   @override
   void initState() {
     super.initState();
     _isLiked = widget.reel.isLiked;
+    _likes = widget.reel.likes;
+    _commentCount = widget.reel.commentCount;
     _initVideo();
   }
+
+  /// Optimistic like: flip immediately, then settle on what the server says.
+  Future<void> _toggleLike() async {
+    if (_liking) return;
+    _liking = true;
+    final wasLiked = _isLiked;
+    final wasCount = _likes;
+    setState(() {
+      _isLiked = !wasLiked;
+      _likes = wasLiked ? (wasCount > 0 ? wasCount - 1 : 0) : wasCount + 1;
+    });
+
+    final res = await context.read<ReelService>().toggleLike(widget.reel.reelId);
+    _liking = false;
+    if (!mounted) return;
+
+    if (res.isSuccess && res.data != null) {
+      setState(() {
+        _isLiked = res.data!.liked;
+        _likes = res.data!.likes;
+      });
+    } else {
+      setState(() {
+        _isLiked = wasLiked;
+        _likes = wasCount;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(res.error?.message ?? 'Could not update your like.')),
+      );
+    }
+  }
+
+  void _openComments() {
+    showReelCommentsSheet(
+      context,
+      reelId: widget.reel.reelId,
+      initialCount: _commentCount,
+      onCountChanged: (n) {
+        if (mounted) setState(() => _commentCount = n);
+      },
+    );
+  }
+
+  void _openAuthor() =>
+      openUserProfile(context, widget.reel.authorHandle ?? widget.reel.authorName);
 
   void _initVideo() {
     final url = widget.reel.videoUrl;
@@ -32,10 +90,28 @@ class _ReelWidgetState extends State<ReelWidget> {
       ..initialize().then((_) {
         if (!mounted) return;
         setState(() {});
-        _controller!
-          ..setLooping(true)
-          ..play();
+        _controller!.setLooping(true);
+        if (widget.active) {
+          _controller!.play();
+        } else {
+          _isPlaying = false;
+        }
       }).catchError((_) {});
+  }
+
+  @override
+  void didUpdateWidget(covariant ReelWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    final ctrl = _controller;
+    if (ctrl == null || !ctrl.value.isInitialized) return;
+    if (widget.active) {
+      ctrl.play();
+      setState(() => _isPlaying = true);
+    } else {
+      ctrl.pause();
+      setState(() => _isPlaying = false);
+    }
   }
 
   @override
@@ -121,15 +197,15 @@ class _ReelWidgetState extends State<ReelWidget> {
               children: [
                 _RailAction(
                   icon: _isLiked ? Icons.favorite : Icons.favorite_border,
-                  label: _formatCount(widget.reel.likes + (_isLiked && !widget.reel.isLiked ? 1 : 0)),
+                  label: _formatCount(_likes),
                   color: _isLiked ? Colors.redAccent : Colors.white,
-                  onTap: () => setState(() => _isLiked = !_isLiked),
+                  onTap: _toggleLike,
                 ),
                 const SizedBox(height: 20),
                 _RailAction(
                   icon: Icons.mode_comment_outlined,
-                  label: _formatCount(widget.reel.commentCount), // Updated field
-                  onTap: () {},
+                  label: _formatCount(_commentCount),
+                  onTap: _openComments,
                 ),
                 const SizedBox(height: 20),
                 _RailAction(
@@ -155,17 +231,21 @@ class _ReelWidgetState extends State<ReelWidget> {
                   size: 44,
                   borderWidth: 2,
                   borderColor: Colors.white,
+                  onTap: _openAuthor,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.reel.authorName ?? 'Anonymous',
-                        style: AppTextStyles.titleSmall.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                      GestureDetector(
+                        onTap: _openAuthor,
+                        child: Text(
+                          widget.reel.authorName ?? 'Anonymous',
+                          style: AppTextStyles.titleSmall.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                       if (widget.reel.caption != null && widget.reel.caption!.isNotEmpty)

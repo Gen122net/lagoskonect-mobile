@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -113,9 +114,11 @@ class ApiClient {
       }
     }
 
-    // Never let a stalled connection hang the UI forever.
+    // Never let a stalled connection hang the UI forever — but be generous:
+    // slow mobile networks (and emulators) can take well over 20s just to
+    // finish the TLS handshake before the request is even sent.
     final response = await send().timeout(
-      const Duration(seconds: 20),
+      const Duration(seconds: 45),
       onTimeout: () => throw http.ClientException('Request timed out', uri),
     );
 
@@ -195,6 +198,30 @@ class ApiClient {
         headers: headers,
         multipart: multipart,
       );
+      return _processResponse<T>(response, parser);
+    } catch (e) {
+      return _handleError<T>(e);
+    }
+  }
+
+  /// A single-file multipart POST — the shared plumbing behind every upload
+  /// endpoint (avatar, ID document, challenge media, marketplace images).
+  /// [fieldName] must match what the server's `$_FILES[...]` reads.
+  Future<ApiResponse<T>> uploadTyped<T>(
+    String path,
+    T Function(Map<String, dynamic> json) parser, {
+    required String fieldName,
+    required File file,
+    Map<String, String>? fields,
+    bool auth = true,
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl$path');
+      final headers = auth ? _buildHeaders(includeAuth: true) : _buildHeaders(includeAuth: false);
+      final multipart = http.MultipartRequest('POST', uri);
+      if (fields != null) multipart.fields.addAll(fields);
+      multipart.files.add(await http.MultipartFile.fromPath(fieldName, file.path));
+      final response = await _makeRequest('POST', uri, headers: headers, multipart: multipart);
       return _processResponse<T>(response, parser);
     } catch (e) {
       return _handleError<T>(e);
@@ -326,6 +353,12 @@ class ApiClient {
     }
     if (error is ApiException) {
       return ApiResponse.error(error.error);
+    }
+    if (error is http.ClientException && error.message.contains('timed out')) {
+      return ApiResponse.error(ApiError(
+        code: 'TIMEOUT',
+        message: 'The server is taking too long to respond. Your connection may be slow — please try again.',
+      ));
     }
     if (error is http.ClientException) {
       return ApiResponse.error(ApiError(

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../models/user.dart';
 import 'api_client.dart';
@@ -382,6 +383,51 @@ class AuthService extends ChangeNotifier {
           });
           notifyListeners();
         }
+        return ApiResponse.success(true);
+      }
+      return ApiResponse.error(response.error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /// POST /users/me/avatar — multipart field "avatar", returns the updated user.
+  Future<ApiResponse<bool>> uploadAvatar(File file) async {
+    setLoading(true);
+    try {
+      final response = await _apiClient!.uploadTyped<User>(
+        '/users/me/avatar',
+        (json) => User.fromJson(json),
+        fieldName: 'avatar',
+        file: file,
+        auth: true,
+      );
+      if (response.isSuccess && response.data != null) {
+        _currentUser = response.data;
+        notifyListeners();
+        return ApiResponse.success(true);
+      }
+      return ApiResponse.error(response.error);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /// POST /users/me/id-document — multipart field "document" (image or PDF,
+  /// up to 10MB), returns the updated user.
+  Future<ApiResponse<bool>> uploadIdDocument(File file) async {
+    setLoading(true);
+    try {
+      final response = await _apiClient!.uploadTyped<User>(
+        '/users/me/id-document',
+        (json) => User.fromJson(json),
+        fieldName: 'document',
+        file: file,
+        auth: true,
+      );
+      if (response.isSuccess && response.data != null) {
+        _currentUser = response.data;
+        notifyListeners();
         return ApiResponse.success(true);
       }
       return ApiResponse.error(response.error);

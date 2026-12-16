@@ -20,26 +20,27 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   late int _currentIndex = widget.initialIndex;
 
-  // Must match AppBottomNavBar order: Home, Reels, Chats, Trending, Profile
-  final List<Widget> _pages = const [
-    HomePage(),
-    ReelFeedPage(),
-    ChatListPage(),
-    TrendingNewsPage(), // Wired the new Trending News page here
-    ProfilePage(),
-  ];
-
   void _onNavTap(int index) {
     setState(() => _currentIndex = index);
   }
 
   @override
   Widget build(BuildContext context) {
+    // Built fresh each time rather than a fixed const list, so Reels can be
+    // told whether it's the visible tab — see ReelFeedPage's `active` doc.
+    // IndexedStack still keeps every tab's State alive across rebuilds.
+    final pages = [
+      const HomePage(),
+      ReelFeedPage(active: _currentIndex == 1),
+      const ChatListPage(),
+      const TrendingNewsPage(), // Wired the new Trending News page here
+      const ProfilePage(),
+    ];
     return Scaffold(
       extendBody: false,
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: pages,
       ),
       // Always visible — it's the only escape route from a tab that has no
       // back stack of its own (see each tab page's own drawer/back handling).

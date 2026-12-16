@@ -12,6 +12,10 @@ import 'package:lagoskonnect/services/marketplace_service.dart';
 import 'package:lagoskonnect/services/job_service.dart';
 import 'package:lagoskonnect/services/lga_service.dart';
 import 'package:lagoskonnect/services/referral_service.dart';
+import 'package:lagoskonnect/services/support_service.dart';
+import 'package:lagoskonnect/services/challenge_service.dart';
+import 'package:lagoskonnect/services/event_service.dart';
+import 'package:lagoskonnect/services/user_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
@@ -56,6 +60,10 @@ void main() async {
     jobService: JobService(apiClient),
     lgaService: LgaService(apiClient),
     referralService: ReferralService(apiClient),
+    supportService: SupportService(apiClient),
+    challengeService: ChallengeService(apiClient),
+    eventService: EventService(apiClient),
+    userService: UserService(apiClient),
     storageService: storageService,
   ));
 }

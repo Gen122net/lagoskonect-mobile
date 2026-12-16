@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:lagoskonnect/pages/app/create_post_page.dart';
 import 'package:lagoskonnect/pages/app/referral_page.dart';
 import 'package:lagoskonnect/pages/app/chat_list_page.dart';
+import 'package:lagoskonnect/pages/app/marketplace_page.dart';
 import 'package:lagoskonnect/pages/app/news_page.dart';
 import 'package:lagoskonnect/pages/app/news_detail_page.dart';
 import 'package:lagoskonnect/pages/main_page.dart';
@@ -10,10 +12,16 @@ import 'package:provider/provider.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/services/news_service.dart';
 import 'package:lagoskonnect/services/reel_service.dart';
+import 'package:lagoskonnect/services/referral_service.dart';
+import 'package:lagoskonnect/services/challenge_service.dart';
+import 'package:lagoskonnect/services/api_client.dart';
 import 'package:lagoskonnect/models/news.dart';
 import 'package:lagoskonnect/models/reel.dart';
+import 'package:lagoskonnect/models/referral.dart';
+import 'package:lagoskonnect/models/challenge.dart';
+import 'package:lagoskonnect/pages/app/challenge_page.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
-import 'package:lagoskonnect/widgets/common/app_drawer.dart'; // Added Drawer Import
+import 'package:lagoskonnect/widgets/common/app_drawer.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
@@ -28,8 +36,15 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<News> _recentNews = [];
+  List<News> _headlineNews = [];
   List<Reel> _reels = [];
+  Challenge? _challenge;
+  int? _rewardRate;
   bool _loading = true;
+
+  final _bannerController = PageController();
+  int _bannerIndex = 0;
+  Timer? _bannerTimer;
 
   @override
   void initState() {
@@ -37,23 +52,69 @@ class _HomePageState extends State<HomePage> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    _bannerController.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final newsService = context.read<NewsService>();
     final reelService = context.read<ReelService>();
+    final challengeService = context.read<ChallengeService>();
+    final referralService = context.read<ReferralService>();
 
-    final newsRes = await newsService.fetchNews(page: 1);
-    final reelRes = await reelService.fetchReels(page: 1);
+    final results = await Future.wait([
+      newsService.fetchNews(page: 1, perPage: 10),
+      reelService.fetchReels(page: 1),
+      challengeService.fetchCurrent(),
+      referralService.fetchSummary(),
+    ]);
 
     if (!mounted) return;
+
+    final newsRes = results[0] as ApiResponse<PaginatedResult<News>>;
+    final reelRes = results[1] as ApiResponse<PaginatedResult<Reel>>;
+    final challengeRes = results[2] as ApiResponse<Challenge>;
+    final referralRes = results[3] as ApiResponse<ReferralSummary>;
+
     setState(() {
       if (newsRes.isSuccess && newsRes.data != null) {
-        _recentNews = newsRes.data!.data.take(5).toList();
+        final all = newsRes.data!.data;
+        final headlines = all.where((n) => n.isHeadline).toList();
+        // Fall back to the freshest items so the banner is never empty just
+        // because nothing has been flagged as a headline yet.
+        _headlineNews = headlines.isNotEmpty ? headlines.take(5).toList() : all.take(3).toList();
+        _recentNews = all.take(6).toList();
       }
       if (reelRes.isSuccess && reelRes.data != null) {
         _reels = reelRes.data!.data.take(10).toList();
       }
+      if (challengeRes.isSuccess) {
+        _challenge = challengeRes.data;
+      }
+      if (referralRes.isSuccess && referralRes.data != null) {
+        _rewardRate = referralRes.data!.rewardRate;
+      }
       _loading = false;
+    });
+
+    _startBannerAutoplay();
+  }
+
+  void _startBannerAutoplay() {
+    _bannerTimer?.cancel();
+    if (_headlineNews.length < 2) return;
+    _bannerTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted || !_bannerController.hasClients) return;
+      final next = (_bannerIndex + 1) % _headlineNews.length;
+      _bannerController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
     });
   }
 
@@ -73,7 +134,7 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      drawer: const AppDrawer(currentRoute: '/home'), // Added Drawer
+      drawer: const AppDrawer(currentRoute: '/home'),
       body: SafeArea(
         child: RefreshIndicator(
           color: AppColors.primary,
@@ -81,19 +142,11 @@ class _HomePageState extends State<HomePage> {
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // ── Header ──
               SliverToBoxAdapter(child: _buildHeader(firstName, lga, dateStr)),
-
-              // ── Promo banner ──
               SliverToBoxAdapter(child: _buildBanner()),
-
-              // ── Quick Actions ──
               SliverToBoxAdapter(child: _buildQuickActions()),
-
-              // ── Reels row ──
+              if (_challenge != null) SliverToBoxAdapter(child: _buildChallengeBanner(_challenge!)),
               SliverToBoxAdapter(child: _buildReelsSection()),
-
-              // ── Recent News ──
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -102,11 +155,9 @@ class _HomePageState extends State<HomePage> {
                     AppDimensions.paddingL,
                     AppDimensions.paddingS,
                   ),
-                  child:
-                      Text('Recent News', style: AppTextStyles.headlineSmall),
+                  child: Text('Recent News', style: AppTextStyles.headlineSmall),
                 ),
               ),
-
               if (_loading)
                 const SliverToBoxAdapter(
                   child: Padding(
@@ -120,8 +171,7 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.all(AppDimensions.paddingL),
                     child: Text(
                       'No news yet',
-                      style: AppTextStyles.bodyMedium
-                          .copyWith(color: AppColors.textMuted),
+                      style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
                     ),
                   ),
                 )
@@ -132,7 +182,6 @@ class _HomePageState extends State<HomePage> {
                     childCount: _recentNews.length,
                   ),
                 ),
-
               const SliverToBoxAdapter(child: SizedBox(height: 88)),
             ],
           ),
@@ -161,14 +210,10 @@ class _HomePageState extends State<HomePage> {
       ),
       child: Row(
         children: [
-          // BuildContext must be extracted to open Scaffold drawer
           Builder(
             builder: (ctx) => GestureDetector(
-              onTap: () => Scaffold.of(ctx).openDrawer(), // Opens the drawer
-              child: AvatarWidget(
-                size: 44,
-                fallbackText: firstName,
-              ),
+              onTap: () => Scaffold.of(ctx).openDrawer(),
+              child: AvatarWidget(size: 44, fallbackText: firstName),
             ),
           ),
           const SizedBox(width: 12),
@@ -176,26 +221,16 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Home',
-                      style: AppTextStyles.labelMedium
-                          .copyWith(color: AppColors.primary),
-                    ),
-                  ],
-                ),
+                Text('Home', style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary)),
                 const SizedBox(height: 2),
                 Text(
                   '${_greeting()}, $firstName!',
-                  style: AppTextStyles.titleLarge
-                      .copyWith(fontWeight: FontWeight.w700),
+                  style: AppTextStyles.titleLarge.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '$lga, $dateStr',
-                  style: AppTextStyles.caption
-                      .copyWith(color: AppColors.textSecondary),
+                  style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
                 ),
               ],
             ),
@@ -207,8 +242,7 @@ class _HomePageState extends State<HomePage> {
               border: Border.all(color: AppColors.borderLight),
             ),
             child: IconButton(
-              onPressed: () =>
-                  Navigator.of(context).pushNamed('/notifications'),
+              onPressed: () => Navigator.of(context).pushNamed('/notifications'),
               icon: const Icon(Icons.notifications_none_rounded, size: 22),
               color: AppColors.textPrimary,
             ),
@@ -219,6 +253,23 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildBanner() {
+    if (_loading && _headlineNews.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.paddingL,
+          vertical: AppDimensions.paddingS,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Container(color: AppColors.surfaceHover),
+          ),
+        ),
+      );
+    }
+    if (_headlineNews.isEmpty) return const SizedBox.shrink();
+
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.paddingL,
@@ -227,65 +278,143 @@ class _HomePageState extends State<HomePage> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
         child: AspectRatio(
-          aspectRatio: 16 / 7,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.primaryDark, // Fallback color
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Replace with your NetworkImage from advert API
-                Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppColors.primaryDark.withValues(alpha: 0.8),
-                        AppColors.primary.withValues(alpha: 0.8),
-                      ],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    ),
-                  ),
-                ),
-                // Text Content matching Figma
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'His Excellency\nBabajide Sanwo-Olu',
-                        style: AppTextStyles.labelSmall
-                            .copyWith(color: AppColors.white),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Commits to Empower\nLagos Youths\non ICT Training',
-                        style: AppTextStyles.titleMedium.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Carousel dots
+          aspectRatio: 16 / 9,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              PageView.builder(
+                controller: _bannerController,
+                itemCount: _headlineNews.length,
+                onPageChanged: (i) => setState(() => _bannerIndex = i),
+                itemBuilder: (context, i) => _bannerSlide(_headlineNews[i]),
+              ),
+              if (_headlineNews.length > 1)
                 Positioned(
-                  bottom: 8,
+                  bottom: 10,
                   left: 0,
                   right: 0,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _buildDot(true),
-                      _buildDot(false),
-                      _buildDot(false),
-                    ],
+                    children: List.generate(
+                      _headlineNews.length,
+                      (i) => _buildDot(i == _bannerIndex),
+                    ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _bannerSlide(News news) {
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AppPageScaffold(page: NewsDetailPage(news: news)),
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (news.imageUrl != null && news.imageUrl!.isNotEmpty)
+            Image.network(
+              news.imageUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(color: AppColors.primaryDark),
+            )
+          else
+            Container(color: AppColors.primaryDark),
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Colors.black.withValues(alpha: 0.65), Colors.transparent],
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 16, right: 16, bottom: 24,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (news.authorName != null && news.authorName!.isNotEmpty)
+                  Text(
+                    news.authorName!,
+                    style: AppTextStyles.labelSmall.copyWith(color: AppColors.white70),
+                  ),
+                const SizedBox(height: 4),
+                Text(
+                  news.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.titleMedium.copyWith(color: AppColors.white, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text('Read story', style: AppTextStyles.labelMedium.copyWith(color: AppColors.white)),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward_rounded, color: AppColors.white, size: 16),
+                  ],
+                ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDot(bool isActive) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      width: isActive ? 16 : 6,
+      height: 6,
+      decoration: BoxDecoration(
+        color: isActive ? AppColors.white : AppColors.white.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(3),
+      ),
+    );
+  }
+
+  Widget _buildChallengeBanner(Challenge challenge) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppDimensions.paddingL,
+        AppDimensions.paddingS,
+        AppDimensions.paddingL,
+        AppDimensions.paddingS,
+      ),
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AppPageScaffold(page: ChallengePage())),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppDimensions.borderRadiusLG),
+          child: Image.network(
+            'https://lagoskonect.com/assets/lagos/challenge-plate.jpg',
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => AspectRatio(
+              aspectRatio: 16 / 7,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [AppColors.primary, AppColors.primaryDark],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                padding: const EdgeInsets.all(16),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '₦50K Weekly Skill Challenge — ${challenge.title}',
+                  style: AppTextStyles.titleMedium.copyWith(color: AppColors.white, fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
           ),
         ),
@@ -293,56 +422,48 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildDot(bool isActive) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      width: isActive ? 16 : 6,
-      height: 6,
-      decoration: BoxDecoration(
-        color:
-            isActive ? AppColors.white : AppColors.white.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(3),
-      ),
-    );
-  }
-
-  // ... _buildQuickActions, _buildReelsSection, etc. remain exactly the same as previously written
   Widget _buildQuickActions() {
+    final rewardCopy = _rewardRate != null ? 'Earn ₦$_rewardRate per referral' : 'Earn rewards for referrals';
+
     final actions = [
       _QuickAction(
         icon: Icons.article_outlined,
         tint: const Color(0xFFE8F5E9),
         iconColor: AppColors.primary,
-        title: 'Read local news',
+        title: 'Local News',
         subtitle: "What's happening near you",
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => const AppPageScaffold(page: NewsPage()),
-          ),
+          MaterialPageRoute(builder: (_) => const AppPageScaffold(page: NewsPage())),
         ),
       ),
       _QuickAction(
         icon: Icons.card_giftcard_outlined,
         tint: const Color(0xFFFFF3E0),
         iconColor: AppColors.warning,
-        title: 'Earn ₦250 per referral',
+        title: rewardCopy,
         subtitle: 'Invite friends to LagosKonect',
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => const AppPageScaffold(page: ReferralPage()),
-          ),
+          MaterialPageRoute(builder: (_) => const AppPageScaffold(page: ReferralPage())),
         ),
       ),
       _QuickAction(
         icon: Icons.forum_outlined,
         tint: const Color(0xFFE3F2FD),
         iconColor: AppColors.info,
-        title: 'Join community chat',
+        title: 'Community Chat',
         subtitle: 'Talk with your neighbours',
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => const AppPageScaffold(page: ChatListPage()),
-          ),
+          MaterialPageRoute(builder: (_) => const AppPageScaffold(page: ChatListPage())),
+        ),
+      ),
+      _QuickAction(
+        icon: Icons.storefront_outlined,
+        tint: const Color(0xFFF3E8FF),
+        iconColor: const Color(0xFF7C3AED),
+        title: 'Marketplace',
+        subtitle: 'Buy & sell your products',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AppPageScaffold(page: MarketplacePage())),
         ),
       ),
     ];
@@ -364,10 +485,15 @@ class _HomePageState extends State<HomePage> {
             style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),
-          ...actions.map((a) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: a,
-              )),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.35,
+            children: actions,
+          ),
         ],
       ),
     );
@@ -390,14 +516,11 @@ class _HomePageState extends State<HomePage> {
               const Spacer(),
               GestureDetector(
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const MainPage(initialIndex: 1),
-                  ),
+                  MaterialPageRoute(builder: (_) => const MainPage(initialIndex: 1)),
                 ),
                 child: Text(
-                  'See All >',
-                  style: AppTextStyles.labelMedium
-                      .copyWith(color: AppColors.primary),
+                  'Watch all',
+                  style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
                 ),
               ),
             ],
@@ -409,35 +532,30 @@ class _HomePageState extends State<HomePage> {
               ? Center(
                   child: Text(
                     'No reels yet',
-                    style: AppTextStyles.bodySmall
-                        .copyWith(color: AppColors.textMuted),
+                    style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted),
                   ),
                 )
               : ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimensions.paddingL),
+                  padding: const EdgeInsets.symmetric(horizontal: AppDimensions.paddingL),
                   itemCount: _reels.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
                   itemBuilder: (context, i) {
                     final r = _reels[i];
                     return ClipRRect(
-                      borderRadius:
-                          BorderRadius.circular(AppDimensions.borderRadiusMD),
+                      borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
                       child: Container(
                         width: 100,
                         color: AppColors.darkSurface,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            if (r.thumbnailUrl != null &&
-                                r.thumbnailUrl!.isNotEmpty)
+                            if (r.thumbnailUrl != null && r.thumbnailUrl!.isNotEmpty)
                               Image.network(r.thumbnailUrl!, fit: BoxFit.cover)
                             else
                               Container(color: AppColors.darkSurface),
                             const Center(
-                              child: Icon(Icons.play_circle_fill,
-                                  color: Colors.white70, size: 36),
+                              child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 36),
                             ),
                           ],
                         ),
@@ -482,33 +600,32 @@ class _QuickAction extends StatelessWidget {
             borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
             border: Border.all(color: AppColors.border),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: tint,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+                child: Icon(icon, color: iconColor, size: 18),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: AppTextStyles.titleSmall),
-                    Text(
-                      subtitle,
-                      style: AppTextStyles.caption
-                          .copyWith(color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
+              const Spacer(),
+              Text(
+                title,
+                style: AppTextStyles.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              const Icon(Icons.chevron_right_rounded,
-                  color: AppColors.textMuted),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),
@@ -534,9 +651,7 @@ class _NewsTile extends StatelessWidget {
         child: InkWell(
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(
-              builder: (_) => AppPageScaffold(
-                page: NewsDetailPage(news: news),
-              ),
+              builder: (_) => AppPageScaffold(page: NewsDetailPage(news: news)),
             ),
           ),
           borderRadius: BorderRadius.circular(AppDimensions.borderRadiusMD),
@@ -565,9 +680,8 @@ class _NewsTile extends StatelessWidget {
                     children: [
                       if (news.breaking)
                         Text(
-                          'PROPOSAL',
-                          style: AppTextStyles.overline
-                              .copyWith(color: AppColors.primary),
+                          'BREAKING',
+                          style: AppTextStyles.overline.copyWith(color: AppColors.primary),
                         ),
                       Text(
                         news.title,
@@ -580,8 +694,7 @@ class _NewsTile extends StatelessWidget {
                         news.summary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.caption
-                            .copyWith(color: AppColors.textMuted),
+                        style: AppTextStyles.caption.copyWith(color: AppColors.textMuted),
                       ),
                     ],
                   ),

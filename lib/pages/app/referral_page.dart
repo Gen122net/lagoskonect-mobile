@@ -10,6 +10,7 @@ import 'package:lagoskonnect/services/api_client.dart';
 import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/services/referral_service.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
+import 'package:lagoskonnect/widgets/common/image_source_sheet.dart';
 
 const _idTypes = ['NIN', "Voter's Card", "Driver's Licence", 'International Passport'];
 
@@ -33,6 +34,7 @@ class _ReferralPageState extends State<ReferralPage> {
   bool _editingAccount = false;
   bool _savingAccount = false;
   bool _requestingWithdrawal = false;
+  bool _uploadingDoc = false;
 
   @override
   void initState() {
@@ -478,6 +480,25 @@ class _ReferralPageState extends State<ReferralPage> {
     );
   }
 
+  Future<void> _uploadIdDocument() async {
+    final file = await pickImageFromSheet(context);
+    if (file == null || !mounted) return;
+
+    setState(() => _uploadingDoc = true);
+    final response = await context.read<AuthService>().uploadIdDocument(file);
+    if (!mounted) return;
+    setState(() => _uploadingDoc = false);
+
+    if (response.isSuccess) {
+      await _load();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(response.error?.message ?? 'Could not upload your document'),
+        backgroundColor: AppColors.error,
+      ));
+    }
+  }
+
   Widget _buildIdentitySection(PayoutSummary? payout) {
     return Container(
       padding: const EdgeInsets.all(12),
@@ -520,11 +541,22 @@ class _ReferralPageState extends State<ReferralPage> {
                 child: Text(
                   payout?.idDocumentUrl != null
                       ? 'Document on file'
-                      : 'Document upload from the app is coming soon — for now this can be handled via the web app.',
+                      : 'A clear photo of your ID (NIN, voter\'s card, driver\'s licence or passport).',
                   style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _uploadingDoc ? null : _uploadIdDocument,
+            icon: _uploadingDoc
+                ? const SizedBox(
+                    width: 14, height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.upload_file_rounded, size: 16),
+            label: Text(payout?.idDocumentUrl != null ? 'Replace document' : 'Upload document'),
           ),
         ],
       ),

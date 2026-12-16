@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'package:lagoskonnect/core/constants/app_colors.dart';
 import 'package:lagoskonnect/core/constants/app_dimensions.dart';
 import 'package:lagoskonnect/core/constants/app_text_styles.dart';
+import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
 import 'package:lagoskonnect/widgets/common/app_text_field.dart';
 
@@ -15,78 +16,57 @@ class PhoneUpdatePage extends StatefulWidget {
 
 class _PhoneUpdatePageState extends State<PhoneUpdatePage> {
   final _phoneController = TextEditingController();
-  final _otpController = TextEditingController();
-  bool _otpSent = false;
   bool _isLoading = false;
-  int _seconds = 0;
-
-  // Mock current number from profile/settings
-  final String _currentPhone = '+2348138577401';
+  String? _error;
 
   @override
   void dispose() {
     _phoneController.dispose();
-    _otpController.dispose();
     super.dispose();
   }
 
-  Future<void> _sendOtp() async {
+  Future<void> _save() async {
     final phone = _phoneController.text.trim();
     if (phone.length < 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid phone number'), behavior: SnackBarBehavior.floating),
-      );
+      setState(() => _error = 'Enter a valid phone number');
       return;
     }
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 700));
-    if (!mounted) return;
+
     setState(() {
-      _isLoading = false;
-      _otpSent = true;
-      _seconds = 60;
+      _isLoading = true;
+      _error = null;
     });
-    _startTimer();
-  }
-
-  void _startTimer() {
-    Future.doWhile(() async {
-      await Future.delayed(const Duration(seconds: 1));
-      if (!mounted || _seconds <= 0) return false;
-      setState(() => _seconds--);
-      return _seconds > 0;
-    });
-  }
-
-  Future<void> _verifyAndSave() async {
-    if (_otpController.text.trim().length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter the 6-digit code'), behavior: SnackBarBehavior.floating),
-      );
-      return;
-    }
-    setState(() => _isLoading = true);
-    await Future.delayed(const Duration(milliseconds: 700));
+    // PATCH /users/me — the server normalises the number and rejects one that
+    // another account already uses (PHONE_TAKEN) or that isn't valid.
+    final response = await context.read<AuthService>().updateProfile({'phone': phone});
     if (!mounted) return;
     setState(() => _isLoading = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Phone number updated successfully'),
-        backgroundColor: AppColors.success,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-    Navigator.pop(context);
+
+    if (response.isSuccess) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Phone number updated'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.pop(context);
+    } else {
+      setState(() => _error = response.error?.message ?? 'Could not update your phone number.');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthService>().currentUser;
+    final currentPhone = (user?.phone?.isNotEmpty ?? false) ? user!.phone! : 'No number on file';
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         backgroundColor: AppColors.bg,
         elevation: 0,
-        title: Text('Phone Number', style: AppTextStyles.headlineSmall),
+        title: const Text('Phone Number', style: AppTextStyles.headlineSmall),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Navigator.pop(context),
@@ -105,8 +85,6 @@ class _PhoneUpdatePageState extends State<PhoneUpdatePage> {
                 style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 24),
-
-              // Current number card
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
@@ -118,10 +96,8 @@ class _PhoneUpdatePageState extends State<PhoneUpdatePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'CURRENT PHONE NUMBER',
-                      style: AppTextStyles.overline.copyWith(color: AppColors.textMuted),
-                    ),
+                    Text('CURRENT PHONE NUMBER',
+                        style: AppTextStyles.overline.copyWith(color: AppColors.textMuted)),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -135,77 +111,26 @@ class _PhoneUpdatePageState extends State<PhoneUpdatePage> {
                           child: const Icon(Icons.phone_android_rounded, color: AppColors.primary, size: 20),
                         ),
                         const SizedBox(width: 12),
-                        Text(
-                          _currentPhone,
-                          style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w700),
-                        ),
+                        Text(currentPhone,
+                            style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ],
                 ),
               ),
-
               const SizedBox(height: 28),
-
               AppTextField(
                 label: 'New Phone Number',
-                hint: '801 234 5678',
+                hint: '0803 123 4567 or +44 7911 123456',
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                prefix: Padding(
-                  padding: const EdgeInsets.only(left: 12, right: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('+234', style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.w600)),
-                      const SizedBox(width: 8),
-                      Container(width: 1, height: 20, color: AppColors.border),
-                    ],
-                  ),
-                ),
+                prefix: const Icon(Icons.phone_outlined, size: 20, color: AppColors.textMuted),
+                onChanged: (_) => setState(() => _error = null),
+                errorText: _error,
               ),
-
-              if (_otpSent) ...[
-                const SizedBox(height: 20),
-                AppTextField(
-                  label: 'Verification Code',
-                  hint: '6-digit code',
-                  controller: _otpController,
-                  keyboardType: TextInputType.number,
-                  // maxLength not on AppTextField — use input format via onChanged if needed
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Text(
-                      _seconds > 0 ? 'Resend code in ${_seconds}s' : "Didn't get a code?",
-                      style: AppTextStyles.caption.copyWith(color: AppColors.textSecondary),
-                    ),
-                    if (_seconds == 0)
-                      TextButton(
-                        onPressed: _sendOtp,
-                        child: Text(
-                          'Resend',
-                          style: AppTextStyles.labelMedium.copyWith(color: AppColors.primary),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-
-              const SizedBox(height: 32),
-
-              AppButton(
-                text: _otpSent ? 'Verify & Update' : 'Send Verification Code',
-                isLoading: _isLoading,
-                trailing: _otpSent
-                    ? null
-                    : const Icon(Icons.arrow_forward, size: 18, color: Colors.white),
-                onPressed: _otpSent ? _verifyAndSave : _sendOtp,
-              ),
-
+              const SizedBox(height: 28),
+              AppButton(text: 'Update Phone Number', isLoading: _isLoading, onPressed: _save),
               const SizedBox(height: 16),
-
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -219,7 +144,7 @@ class _PhoneUpdatePageState extends State<PhoneUpdatePage> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Changing your phone number will require re-verification. You may be signed out of other devices.',
+                        'Use a number you can receive calls and messages on — it is used for account recovery. Numbers already registered to another account can\'t be used.',
                         style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary, height: 1.45),
                       ),
                     ),

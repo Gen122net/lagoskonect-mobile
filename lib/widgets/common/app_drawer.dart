@@ -17,8 +17,9 @@ import 'package:lagoskonnect/pages/app/settings/settings_page.dart';
 import 'package:lagoskonnect/pages/app/chat_list_page.dart';
 import 'package:lagoskonnect/pages/app/messages_page.dart';
 import 'package:lagoskonnect/pages/app/create_post_page.dart';
-import 'package:lagoskonnect/pages/app/help_center_page.dart';
+import 'package:lagoskonnect/pages/app/support/support_home_page.dart';
 import 'package:lagoskonnect/pages/app/events_page.dart';
+import 'package:lagoskonnect/pages/app/challenge_page.dart';
 import 'package:lagoskonnect/pages/main_page.dart';
 import 'package:lagoskonnect/widgets/common/app_page_scaffold.dart';
 
@@ -154,6 +155,16 @@ class _AppDrawerState extends State<AppDrawer> {
                       onTap: () => _go(context, const ChatListPage()),
                     ),
                     _DrawerItem(
+                      icon: Icons.event_outlined,
+                      label: 'Events',
+                      onTap: () => _go(context, const EventsPage()),
+                    ),
+                    _DrawerItem(
+                      icon: Icons.emoji_events_outlined,
+                      label: '₦50K Challenge',
+                      onTap: () => _go(context, const ChallengePage()),
+                    ),
+                    _DrawerItem(
                       icon: Icons.mail_outline_rounded,
                       label: 'Messages',
                       onTap: () => _go(context, const MessagesPage()),
@@ -186,11 +197,6 @@ class _AppDrawerState extends State<AppDrawer> {
                       onTap: () => _go(context, const SettingsPage()),
                     ),
                     _DrawerItem(
-                      icon: Icons.event_outlined,
-                      label: 'Events',
-                      onTap: () => _go(context, const EventsPage()),
-                    ),
-                    _DrawerItem(
                       icon: Icons.person_outline_rounded,
                       label: 'My Profile',
                       customLeading: AvatarWidget(
@@ -210,9 +216,9 @@ class _AppDrawerState extends State<AppDrawer> {
               child: Column(
                 children: [
                   _DrawerItem(
-                    icon: Icons.help_outline_rounded,
-                    label: 'Help Center',
-                    onTap: () => _go(context, const HelpCenterPage()),
+                    icon: Icons.support_agent_rounded,
+                    label: 'Customer Support',
+                    onTap: () => _go(context, const SupportHomePage()),
                   ),
                   _DrawerItem(
                     icon: Icons.logout_rounded,

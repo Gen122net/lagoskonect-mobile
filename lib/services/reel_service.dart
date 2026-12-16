@@ -46,18 +46,27 @@ class ReelService {
       '/reels/by/$userId',
       (json) => Reel.fromJson(json),
       queryParams: {'page': page.toString(), 'perPage': perPage.toString()},
-      auth: false,
+      auth: true,
     );
   }
 
-  Future<ApiResponse<bool>> likeReel(String reelId) async {
+  /// POST /reels/:id/like — toggles. Returns the server's truth: whether the
+  /// reel is now liked and its new like count.
+  Future<ApiResponse<({bool liked, int likes})>> toggleLike(String reelId) async {
     final response = await apiClient.postTyped<Map<String, dynamic>>(
       '/reels/$reelId/like',
       (json) => json,
       auth: true,
       body: {},
     );
-    return ApiResponse.success(response.isSuccess);
+    if (response.isSuccess && response.data != null) {
+      final d = response.data!;
+      return ApiResponse.success((
+        liked: d['liked'] as bool? ?? false,
+        likes: d['likes'] as int? ?? 0,
+      ));
+    }
+    return ApiResponse.error(response.error);
   }
 
   Future<ApiResponse<bool>> followReel(String reelId) async {
@@ -90,6 +99,23 @@ class ReelService {
       queryParams: {'page': page.toString(), 'perPage': perPage.toString()},
       auth: true,
     );
+  }
+
+  /// Replies under one comment, oldest first (GET /reels/:id/comments?parentId=).
+  Future<ApiResponse<List<ReelComment>>> fetchReplies(
+    String reelId,
+    int parentId,
+  ) async {
+    final response = await apiClient.getPaginatedTyped<ReelComment>(
+      '/reels/$reelId/comments',
+      (json) => ReelComment.fromJson(json),
+      queryParams: {'parentId': parentId.toString(), 'perPage': '50'},
+      auth: true,
+    );
+    if (response.isSuccess && response.data != null) {
+      return ApiResponse.success(response.data!.data);
+    }
+    return ApiResponse.error(response.error);
   }
 
   Future<ApiResponse<ReelComment>> postComment({

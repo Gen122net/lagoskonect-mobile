@@ -1,4 +1,4 @@
-package com.example.lagoskonnect
+package com.lagoskonect.app
 
 import io.flutter.embedding.android.FlutterActivity
 

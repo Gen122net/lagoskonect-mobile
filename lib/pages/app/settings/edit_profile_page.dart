@@ -7,6 +7,7 @@ import 'package:lagoskonnect/services/auth_service.dart';
 import 'package:lagoskonnect/widgets/common/app_button.dart';
 import 'package:lagoskonnect/widgets/common/app_text_field.dart';
 import 'package:lagoskonnect/widgets/common/avatar.dart';
+import 'package:lagoskonnect/widgets/common/image_source_sheet.dart';
 
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -23,6 +24,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final _address = TextEditingController(text: _user?.address ?? '');
   DateTime? _dob;
   bool _saving = false;
+  bool _uploadingAvatar = false;
   String? _error;
 
   dynamic get _user => context.read<AuthService>().currentUser;
@@ -42,6 +44,23 @@ class _EditProfilePageState extends State<EditProfilePage> {
     _city.dispose();
     _address.dispose();
     super.dispose();
+  }
+
+  Future<void> _changeAvatar() async {
+    final file = await pickImageFromSheet(context);
+    if (file == null || !mounted) return;
+
+    setState(() => _uploadingAvatar = true);
+    final response = await context.read<AuthService>().uploadAvatar(file);
+    if (!mounted) return;
+    setState(() => _uploadingAvatar = false);
+
+    if (response.isError) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(response.error?.message ?? 'Could not update your photo'),
+        backgroundColor: AppColors.error,
+      ));
+    }
   }
 
   Future<void> _pickDob() async {
@@ -116,10 +135,38 @@ class _EditProfilePageState extends State<EditProfilePage> {
         padding: const EdgeInsets.all(AppDimensions.paddingL),
         children: [
           Center(
-            child: AvatarWidget(
-              imageUrl: user?.avatarUrl,
-              fallbackText: user?.name ?? '',
-              size: 88,
+            child: GestureDetector(
+              onTap: _uploadingAvatar ? null : _changeAvatar,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Opacity(
+                    opacity: _uploadingAvatar ? 0.5 : 1,
+                    child: AvatarWidget(
+                      imageUrl: user?.avatarUrl,
+                      fallbackText: user?.name ?? '',
+                      size: 88,
+                    ),
+                  ),
+                  if (_uploadingAvatar)
+                    const Positioned.fill(
+                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                        border: Border.fromBorderSide(BorderSide(color: AppColors.bg, width: 2)),
+                      ),
+                      child: const Icon(Icons.camera_alt_rounded, size: 14, color: AppColors.white),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 24),
